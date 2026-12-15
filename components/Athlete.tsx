@@ -89,6 +89,7 @@ function Rigged({ data, frame }: { data: Loaded; frame: React.RefObject<Frame> }
     }
     return { model, mixer, actions };
   }, [data]);
+  const legs = useMemo(() => ({ L: model.getObjectByName('LeftUpLeg') ?? model.getObjectByProperty('name', 'mixamorigLeftUpLeg'), R: model.getObjectByName('RightUpLeg') ?? model.getObjectByProperty('name', 'mixamorigRightUpLeg') }), [model]);
   const w = useRef<Partial<Record<ClipName, number>>>({}), clock = useRef<Partial<Record<ClipName, number>>>({});
 
   useFrame((_, dtRaw) => {
@@ -96,6 +97,7 @@ function Rigged({ data, frame }: { data: Loaded; frame: React.RefObject<Frame> }
     const dt = Math.min(dtRaw, 0.05), k = 1 - Math.exp(-dt * 10);
     outer.current.position.copy(f.root);
     outer.current.rotation.z = THREE.MathUtils.lerp(outer.current.rotation.z, f.tilt, k);
+    outer.current.rotation.y = THREE.MathUtils.lerp(outer.current.rotation.y, f.yaw, k);
     spin.current.rotation.z = f.spin;
     const want = (PHASE_CLIPS[f.phase] ?? ['idle']).find(n => actions[n]) ?? (Object.keys(actions)[0] as ClipName | undefined);
     for (const [n, a] of Object.entries(actions) as [ClipName, THREE.AnimationAction][]) {
@@ -103,10 +105,12 @@ function Rigged({ data, frame }: { data: Loaded; frame: React.RefObject<Frame> }
       w.current[n] = cw; a.setEffectiveWeight(cw);
       const d = a.getClip().duration, drive = CLIP_DRIVE[n];
       if (drive === 'gait') a.time = (((f.gait / (Math.PI * 2)) % 1) + 1) % 1 * d;
-      else if (drive === 'progress') a.time = (n === want ? f.t : 1) * d * 0.999;
+      else if (drive === 'progress') a.time = (n === want ? f.ct : 1) * d * 0.999;
       else { clock.current[n] = ((clock.current[n] ?? 0) + dt) % d; a.time = clock.current[n]!; }
     }
     mixer.update(0);
+    /* box jump freeze: open the legs into a split on top of the clip (thighs swing in their sagittal plane) */
+    if (f.split > 0.001) { if (legs.L) legs.L.rotation.x -= 1.05 * f.split; if (legs.R) legs.R.rotation.x += 0.85 * f.split; }
   });
 
   return (

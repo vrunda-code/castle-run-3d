@@ -11,7 +11,7 @@ import Rope from './Rope';
 import Athlete from './Athlete';
 import Backdrop, { HAZE } from './Backdrop';
 import { S } from '@/lib/store';
-import { sample, type Frame } from '@/lib/course';
+import { sample, PAGE_Y, type Frame } from '@/lib/course';
 import { boot } from '@/lib/loading';
 
 const SUN = new THREE.Vector3(70, 42, 55).normalize();
@@ -44,9 +44,11 @@ function CameraRig({ frame }: { frame: React.RefObject<Frame> }) {
   useFrame((_, dtRaw) => {
     const f = frame.current; if (!f) return;
     const r = S.rig, dt = Math.min(dtRaw, 0.05);
-    const ry = f.phase === 'launch' ? 0 : f.root.y; /* hold the shot while the panda launches out of the top of it */
-    tp.set(f.root.x + r.ox, Math.max(0.35, ry * 0.7 + r.oy), r.oz);
-    tl.set(f.root.x + r.lx, ry * 0.8 + r.ly, 0);
+    /* after the win the camera rises with the panda (fully, by the time it reaches the final page), so the stadium
+       drops away below like the page dropping */
+    const up = f.phase === 'launch' || f.phase === 'perch' ? THREE.MathUtils.smoothstep(f.root.y, 1, PAGE_Y * 0.6) : 0;
+    tp.set(f.root.x + r.ox, Math.max(0.35, f.root.y * (0.7 + 0.3 * up) + r.oy), r.oz);
+    tl.set(f.root.x + r.lx, f.root.y * (0.8 + 0.2 * up) + r.ly, 0);
     const k = S.reduced || first.current ? 1 : 1 - Math.exp(-dt * 4.2);
     first.current = false;
     pos.lerp(tp, k); look.lerp(tl, k);

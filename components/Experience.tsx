@@ -11,25 +11,25 @@ import Loader from './Loader';
 
 const Scene = dynamic(() => import('./Scene'), { ssr: false });
 
-/* One continuous camera path, eased between keyframes. Between games it lifts high above the course and drops back
-   down into the next one, so the scroll feels like dropping onto each game from above (the page opens up there too). */
-const ABOVE = { ox: -1, oy: 21, oz: 5, lx: 3, ly: 0, fov: 50 };
+/* One continuous camera path, eased between keyframes. The rope swing gets the drop: the camera lifts high over the
+   pool while the panda swings out, then drops back down to side-on as it lets go into the flip. */
 const CAM: [number, Partial<CameraRig>][] = [
-  [0, ABOVE],                                                        // open above the course
-  [0.045, { ox: -2.6, oy: 1.3, oz: 6.2, lx: 2.6, ly: 1.0, fov: 42 }], // dropped down to the blocks
-  [0.115, { ox: -3.6, oy: 1.0, oz: 7.4, lx: 4, ly: 1.2, fov: 44 }],
-  [0.16, { ox: -1.2, oy: 1.6, oz: 8.4, lx: 2.6, ly: 1.5, fov: 44 }],  // on the box: panda left of centre, its card on the right
-  [0.265, { ox: -1.2, oy: 1.6, oz: 8.4, lx: 2.6, ly: 1.5, fov: 44 }],
-  [0.3, { ox: 3.4, oy: 2.6, oz: 13, lx: -0.6, ly: 2.6, fov: 46 }],    // wide on the rope and gantry
-  [0.38, { ox: -0.6, oy: 1.6, oz: 11.5, lx: 2.6, ly: 1.4, fov: 46 }], // let go: follow the flip side-on
+  [0, { ox: -7, oy: 2.6, oz: 10, lx: 3, ly: 1.1, fov: 38 }],
+  [0.045, { ox: -2.6, oy: 1.3, oz: 6.2, lx: 2.6, ly: 1.0, fov: 42 }],
+  [0.12, { ox: -3.6, oy: 1.0, oz: 7.4, lx: 4, ly: 1.2, fov: 44 }],
+  [0.148, { ox: -1.8, oy: 1.5, oz: 7.6, lx: 1.0, ly: 1.4, fov: 44 }],  // the box jump freeze: panda mid-air, its card beside it
+  [0.226, { ox: -1.8, oy: 1.5, oz: 7.6, lx: 1.0, ly: 1.4, fov: 44 }],
+  [0.3, { ox: 3.4, oy: 2.6, oz: 13, lx: -0.6, ly: 2.6, fov: 46 }],     // wide on the rope and gantry as it catches
+  [0.345, { ox: -1.5, oy: 12.5, oz: 8, lx: 1.8, ly: -1.2, fov: 52 }],  // up above the pool: the swing seen from over it
+  [0.395, { ox: -0.6, oy: 1.6, oz: 11.5, lx: 2.6, ly: 1.4, fov: 46 }], // drop back down, side-on for the flip
   [0.47, { ox: -3.0, oy: 1.4, oz: 8.4, lx: 3.6, ly: 1.0, fov: 44 }],
-  [0.53, ABOVE],                                                      // up and over: the sweeper pad from above
-  [0.585, { ox: -2.4, oy: 3.2, oz: 11, lx: 3.2, ly: 0.2, fov: 46 }],  // drop in, high enough to see the arm coming
-  [0.63, { ox: 0.4, oy: 1.5, oz: 8.6, lx: 0.4, ly: 0.9, fov: 44 }],   // side-on as it passes under
-  [0.725, ABOVE],                                                     // up and over the home straight
-  [0.8, { ox: 5.2, oy: 1.5, oz: 7.6, lx: -0.4, ly: 1.9, fov: 38 }],   // drop in at the finish
-  [0.88, { ox: 6.4, oy: 1.2, oz: 9.4, lx: -0.6, ly: 2.4, fov: 40 }],  // wide enough to watch the launch leave the frame
-  [1, { ox: 6.4, oy: 1.2, oz: 9.4, lx: -0.6, ly: 2.4, fov: 40 }],
+  [0.56, { ox: -2.4, oy: 3.2, oz: 11, lx: 3.2, ly: 0.2, fov: 46 }],    // high enough to see the sweeper arm coming
+  [0.63, { ox: 0.4, oy: 1.5, oz: 8.6, lx: 0.4, ly: 0.9, fov: 44 }],    // side-on as it passes under
+  [0.7, { ox: -3.2, oy: 1.5, oz: 8, lx: 4, ly: 1.1, fov: 42 }],
+  [0.8, { ox: 5.2, oy: 1.5, oz: 7.6, lx: -0.4, ly: 1.9, fov: 38 }],
+  [0.87, { ox: 5.2, oy: 1.5, oz: 7.6, lx: -0.4, ly: 1.9, fov: 38 }],
+  [0.95, { ox: 0, oy: 1.35, oz: 11.5, lx: 0, ly: 1.35, fov: 40 }],    // the final page: panda centred, badge above, text below
+  [1, { ox: 0, oy: 1.35, oz: 11.5, lx: 0, ly: 1.35, fov: 40 }],
 ];
 
 type Card = {
@@ -38,7 +38,7 @@ type Card = {
 };
 const CARDS: Card[] = [
   { a: 0.05, b: 0.125, pos: 'tl', k: '01 · Sprint', h: 'Flat out from the blocks', p: 'A short, hard run-up. Low, fast, every stride pushing the track behind.' },
-  { a: 0.165, b: 0.262, k: 'Game 02 / 05', tag: 'Power', h: 'Box Jump',
+  { a: 0.147, b: 0.224, k: 'Game 02 / 05', tag: 'Power', h: 'Box Jump',
     p: 'Four hard strides, plant, and spring up onto the FitPanda box. Stick the landing, stand tall, then launch for the rope.',
     tags: ['Speed', 'Explosive legs', 'Timing'], stats: [['Strength', 0.4], ['Skill', 0.7], ['Cardio', 0.6]], foot: ['1.1 m', 'padded FitPanda box'] },
   { a: 0.285, b: 0.372, k: '03 · Rope Swing', h: 'Catch it in the air', p: 'Off the box, hands find the rope, and the swing carries the run out over the water.' },
@@ -49,7 +49,7 @@ const GAMES = [[0, 'Start'], [0.045, 'Sprint'], [0.13, 'Box Jump'], [0.27, 'Rope
 
 export default function Experience() {
   const scroller = useRef<HTMLDivElement>(null), hero = useRef<HTMLDivElement>(null), fin = useRef<HTMLDivElement>(null);
-  const badge = useRef<HTMLImageElement>(null), finText = useRef<HTMLDivElement>(null), veil = useRef<HTMLDivElement>(null);
+  const badge = useRef<HTMLImageElement>(null), finText = useRef<HTMLDivElement>(null);
   const cards = useRef<(HTMLElement | null)[]>([]), bar = useRef<HTMLDivElement>(null), label = useRef<HTMLSpanElement>(null);
   const [, setMode] = useState<'rigged' | 'placeholder' | null>(null);
   const onMode = useCallback((m: 'rigged' | 'placeholder') => setMode(m), []);
@@ -60,7 +60,7 @@ export default function Experience() {
     gsap.registerPlugin(ScrollTrigger);
     S.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (process.env.NODE_ENV !== 'production') (window as unknown as { __S: typeof S }).__S = S; // dev-only handle for testing
-    Object.assign(S.rig, CAM[0][1]); /* start the camera on the first keyframe (above the course) */
+    Object.assign(S.rig, CAM[0][1]);
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({
         defaults: { ease: 'none' },
@@ -80,16 +80,15 @@ export default function Experience() {
         tl.fromTo(el, { autoAlpha: 0, y: 26 }, { autoAlpha: 1, y: 0, duration: 0.012, ease: 'power2.out' }, c.a);
         tl.to(el, { autoAlpha: 0, y: -18, duration: 0.012, ease: 'power2.out' }, c.b - 0.012);
       });
-      /* the badge drop: the panda has launched out of the top of frame; the FitPanda badge falls back down in its place.
-         power2.in on the way down is constant acceleration (gravity), then a short rebound and settle as it lands. */
-      const D = 0.93, FALL = 0.026, UP = 0.006, DOWN = 0.006;
-      tl.fromTo(veil.current, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.03, ease: 'none' }, 0.915);
+      /* the final page: the panda has landed on it (perch, from 0.95); then the FitPanda badge drops in above it,
+         falling under gravity (power2.in), with a short rebound and settle, and the call to action fades in below */
+      const D = 0.952, FALL = 0.02, UP = 0.005, DOWN = 0.005;
       tl.set(fin.current, { autoAlpha: 1 }, D);
-      tl.fromTo(badge.current, { yPercent: 0, y: () => -innerHeight * 0.75, rotation: -24 },
+      tl.fromTo(badge.current, { y: () => -innerHeight * 0.6, rotation: -24 },
         { y: 0, rotation: 7, duration: FALL, ease: 'power2.in' }, D);
-      tl.to(badge.current, { y: () => -innerHeight * 0.035, rotation: -3, duration: UP, ease: 'power2.out' }, D + FALL);
+      tl.to(badge.current, { y: () => -innerHeight * 0.03, rotation: -3, duration: UP, ease: 'power2.out' }, D + FALL);
       tl.to(badge.current, { y: 0, rotation: 0, duration: DOWN, ease: 'power2.in' }, D + FALL + UP);
-      tl.fromTo(finText.current, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.02, ease: 'power2.out' }, D + FALL + 0.004);
+      tl.fromTo(finText.current, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.018, ease: 'power2.out' }, D + FALL + 0.004);
     });
     return () => ctx.revert();
   }, []);
@@ -119,10 +118,9 @@ export default function Experience() {
           {c.foot && <p className="card-foot"><strong>{c.foot[0]}</strong> {c.foot[1]}</p>}
         </article>
       ))}
-      <div className="veil" ref={veil} aria-hidden="true" />
       <div className="fin" ref={fin}>
         <img ref={badge} className="fin-badge" src="/brand/badge.png" alt="FitPanda" width={600} height={747} />
-        <div ref={finText}>
+        <div ref={finText} className="fin-text">
           <h2>Got a game? Let&apos;s back it.</h2>
           <p>Tournaments, leagues, one-off events. If it gets people moving, we want to be there.</p>
           <a className="btn" href="#">Apply for sponsorship</a>

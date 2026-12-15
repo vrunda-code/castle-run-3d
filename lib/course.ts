@@ -6,9 +6,10 @@
    across every phase boundary (no velocity jumps). Vertical motion and body orientation come from the
    phase: ground running, ballistic arcs, a pendulum on the rope, the flip off the rope, the sweeper jump.
 
-   The course, in order: short sprint -> box jump (land on the FitPanda box and hold there) -> leap off the box for the rope -> swing over the pool -> let go into a forward flip-roll
+   The course, in order: short sprint -> box jump (held mid-air over the box, legs split, while its card shows) -> leap off the box for the rope -> swing over the pool -> let go into a forward flip-roll
    -> land and run -> jump the sweeper (a padded arm swinging across the lane) -> run home to the finish
-   -> celebrate, then launch straight up out of frame (the FitPanda badge falls back down in its place). */
+   -> celebrate, then spring up: the camera rises with the panda so the stadium drops away, and the panda lands standing
+   on the final page (perch) before the FitPanda badge drops in above it. */
 import * as THREE from 'three';
 
 export const PIVOT = new THREE.Vector3(36, 8.2, 0); // rope anchor on the gantry beam
@@ -29,7 +30,11 @@ export const LAND_X = 48.2;                                    // touch-down aft
 export const SWEEP = { x: 60, post: -4.2, len: 7.8, y: 0.62, r: 0.24 }; // reach stops short of the ad boards
 export const HURDLE = { x0: 58.3, x1: 61.9, apex: 1.32 };
 export const FINISH_X = 76;
-export const LAUNCH_DIP = 0.06; // share of the launch phase spent crouching before the spring
+export const LAUNCH_DIP = 0.08; // share of the launch phase spent crouching before the spring
+export const PAGE_Y = 40;       // height of the final page the panda lands on, well above the stadium
+const LAUNCH_APEX = PAGE_Y + 4;
+/* the box jump is frozen in the air (over the near edge of the box, legs split) for this part of its phase */
+const BOX_HOLD: [number, number] = [0.12, 0.8];
 
 const xC = PIVOT.x + R * Math.sin(TH_CATCH);
 const xR = PIVOT.x + R * Math.sin(TH_RELEASE);
@@ -38,16 +43,16 @@ const yR = PIVOT.y - R * Math.cos(TH_RELEASE);
 
 /* phases, in scroll progress */
 export const PH = {
-  set: [0, 0.045], sprint: [0.045, 0.13], boxjump: [0.13, 0.16], stick: [0.16, 0.27], jump: [0.27, 0.3], swing: [0.3, 0.38], fly: [0.38, 0.46],
-  land: [0.46, 0.49], run2: [0.49, 0.6], hurdle: [0.6, 0.66], run3: [0.66, 0.8], finish: [0.8, 0.88], launch: [0.88, 1.0001],
+  set: [0, 0.045], sprint: [0.045, 0.13], boxjump: [0.13, 0.25], stick: [0.25, 0.27], jump: [0.27, 0.3], swing: [0.3, 0.38], fly: [0.38, 0.46],
+  land: [0.46, 0.49], run2: [0.49, 0.6], hurdle: [0.6, 0.66], run3: [0.66, 0.8], finish: [0.8, 0.87], launch: [0.87, 0.95], perch: [0.95, 1.0001],
 } as const;
 export type Phase = keyof typeof PH;
 
 
 /* x keyframes [u, x] -> monotone cubic (Fritsch-Carlson), C1 continuous */
 const KX: [number, number][] = [
-  [0, START_X], [0.045, START_X], [0.13, BOX_TAKEOFF], [0.16, BOX_STAND], [0.27, BOX_STAND], [0.3, xC], [0.38, xR], [0.46, LAND_X], [0.49, 49.6], [0.6, HURDLE.x0],
-  [0.66, HURDLE.x1], [0.8, FINISH_X - 1], [0.88, FINISH_X], [1, FINISH_X],
+  [0, START_X], [0.045, START_X], [0.13, BOX_TAKEOFF], [0.13 + 0.12 * BOX_HOLD[0], 28.55], [0.13 + 0.12 * BOX_HOLD[1], 28.95], [0.25, BOX_STAND], [0.27, BOX_STAND], [0.3, xC], [0.38, xR], [0.46, LAND_X], [0.49, 49.6], [0.6, HURDLE.x0],
+  [0.66, HURDLE.x1], [0.8, FINISH_X - 1], [0.87, FINISH_X], [1, FINISH_X],
 ];
 const mono = (() => {
   const n = KX.length, xs = KX.map(k => k[0]), ys = KX.map(k => k[1]);
@@ -85,19 +90,29 @@ export type Frame = {
   th: number;                         // rope angle while hanging
   hands: THREE.Vector3 | null;        // where the hands hold the rope (for the physics joint)
   spin: number;                       // extra pitch about the body's centre (the flip), added to tilt, never smoothed
+  ct: number;                         // clip progress 0..1 for progress-driven clips (usually = t; held during the box jump freeze)
+  yaw: number;                        // turn about y: 0 = facing down the course, -PI/2 = facing the camera
+  split: number;                      // 0..1 extra leg split (front thigh forward, back thigh back), for the box jump freeze
 };
 export const SPIN_PIVOT = 0.95;       // height of the body's centre above the root, the flip turns around it
 
 export function sample(u: number, out?: Frame): Frame {
-  const f: Frame = out ?? { phase: 'set', t: 0, root: new THREE.Vector3(), tilt: 0, gait: 0, th: 0, hands: null, spin: 0 };
-  let phase: Phase = 'launch';
+  const f: Frame = out ?? { phase: 'set', t: 0, root: new THREE.Vector3(), tilt: 0, gait: 0, th: 0, hands: null, spin: 0, ct: 0, split: 0, yaw: 0 };
+  let phase: Phase = 'perch';
   for (const k of Object.keys(PH) as Phase[]) { if (u < PH[k][1]) { phase = k; break; } }
   const t = local(u, PH[phase]), x = courseX(u);
-  f.phase = phase; f.t = t; f.tilt = 0; f.th = 0; f.hands = null; f.spin = 0;
+  f.phase = phase; f.t = t; f.tilt = 0; f.th = 0; f.hands = null; f.spin = 0; f.ct = t; f.split = 0; f.yaw = 0;
   f.gait = (x / STRIDE) * Math.PI * 2;
   let y = 0;
   switch (phase) {
-    case 'boxjump': { const s = (x - BOX_TAKEOFF) / (BOX_STAND - BOX_TAKEOFF); y = qb(0, 2.6, BOX.h, s); break; } // clears the edge by ~0.5 m
+    case 'boxjump': {
+      const s = (x - BOX_TAKEOFF) / (BOX_STAND - BOX_TAKEOFF); y = qb(0, 2.6, BOX.h, s); // clears the edge by ~0.5 m
+      /* the jump clip runs to its airborne frame, holds there through the freeze, then finishes into the landing */
+      const [h0, h1] = BOX_HOLD;
+      f.ct = t < h0 ? 0.45 * (t / h0) : t < h1 ? 0.45 + 0.03 * ((t - h0) / (h1 - h0)) : 0.48 + 0.52 * ((t - h1) / (1 - h1));
+      f.split = THREE.MathUtils.smoothstep(t, h0 - 0.04, h0 + 0.08) * (1 - THREE.MathUtils.smoothstep(t, h1, h1 + 0.1));
+      break;
+    }
     case 'stick': y = BOX.h; break; /* stopped on top of the box while its card is up */
     case 'jump': { const s = (x - BOX_STAND) / (xC - BOX_STAND); y = qb(BOX.h, 3.3, yC, s); break; }
     case 'swing': {
@@ -115,11 +130,13 @@ export function sample(u: number, out?: Frame): Frame {
       break;
     }
     case 'launch': {
-      /* a dip, then a huge spring straight up: rising and decelerating under gravity, out of frame by t ~ 0.3 */
-      const s = Math.max(0, (t - LAUNCH_DIP) / (1 - LAUNCH_DIP));
-      y = 34 * s - 12 * s * s;
+      /* a dip, a huge spring up (decelerating), over the top, then dropping (accelerating) onto the final page */
+      const p = Math.max(0, (t - LAUNCH_DIP) / (1 - LAUNCH_DIP));
+      if (p < 0.6) { const q = p / 0.6; y = LAUNCH_APEX * (1 - (1 - q) * (1 - q)); }
+      else { const q = (p - 0.6) / 0.4; y = LAUNCH_APEX - (LAUNCH_APEX - PAGE_Y) * q * q; }
       break;
     }
+    case 'perch': y = PAGE_Y; f.yaw = -Math.PI / 2 * THREE.MathUtils.smoothstep(t, 0.05, 0.4); break; /* turn to face us */
     case 'hurdle': { const s = (x - HURDLE.x0) / (HURDLE.x1 - HURDLE.x0); y = qb(0, HURDLE.apex * 2, 0, s); f.tilt = -0.12 * Math.sin(Math.PI * s); break; }
     default: y = 0;
   }

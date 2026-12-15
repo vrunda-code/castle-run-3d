@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { useTexture, MeshReflectorMaterial } from '@react-three/drei';
 import { RigidBody, CuboidCollider } from '@react-three/rapier';
 import { useFrame } from '@react-three/fiber';
-import { POOL, SWEEP, FINISH_X, PIVOT, sweepAngle, START_X, BOX } from '@/lib/course';
+import { POOL, SWEEP, FINISH_X, PIVOT, sweepAngle, START_X, BOX, PAGE_Y } from '@/lib/course';
 import { S } from '@/lib/store';
 import { trackSet, grassSet, woodSet, vinylSet, concreteSet, waterNormal } from '@/lib/textures';
 
@@ -211,6 +211,19 @@ function SweeperPad() {
   );
 }
 
+/* where the panda lands on the final page, high above the stadium: a soft shadow under its feet so it reads as standing */
+function LandingSpot() {
+  const mat = useMemo(() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d')!, r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    r.addColorStop(0, 'rgba(8,12,40,.55)'); r.addColorStop(0.55, 'rgba(8,12,40,.22)'); r.addColorStop(1, 'rgba(8,12,40,0)');
+    g.fillStyle = r; g.fillRect(0, 0, 128, 128);
+    return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, opacity: 0 });
+  }, []);
+  useFrame(() => { mat.opacity = THREE.MathUtils.smoothstep(S.u, 0.935, 0.95); });
+  return <mesh position={[FINISH_X, PAGE_Y + 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mat}><circleGeometry args={[0.9, 48]} /></mesh>;
+}
+
 export default function World() {
   return (
     <group>
@@ -224,6 +237,7 @@ export default function World() {
       <Pool />
       <SweeperPad />
       <FinishArch />
+      <LandingSpot />
     </group>
   );
 }

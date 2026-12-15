@@ -30,6 +30,8 @@ const STAND: Pose = { lean: 4, hipL: 3, kneeL: 6, hipR: -3, kneeR: 8, shL: 6, el
 const BALL: Pose = { lean: 46, hipL: 122, kneeL: 132, hipR: 118, kneeR: 134, shL: 64, elL: 70, shR: 60, elR: 74, dy: 0.12, head: -34 };
 /* the sweeper jump: knees tucked high to clear the arm, arms up and forward for lift and balance */
 const HURDLEP: Pose = { lean: 20, hipL: 104, kneeL: 118, hipR: 92, kneeR: 124, shL: 120, elL: 30, shR: 104, elR: 36, dy: 0.08, head: -14 };
+/* the box jump freeze: a wide split leap, front leg reaching for the box, back leg trailing, arms driving */
+const LEAP: Pose = { lean: 16, hipL: 82, kneeL: 34, hipR: -44, kneeR: 58, shL: 118, elL: 24, shR: -34, elR: 40, dy: 0.04, head: -10 };
 const WIN: Pose = { lean: -4, hipL: 2, kneeL: 4, hipR: -2, kneeR: 6, shL: 160, elL: 14, shR: 162, elR: 12, dy: 0, head: 8 };
 
 export function poseFor(f: Frame, time: number): Pose {
@@ -38,15 +40,11 @@ export function poseFor(f: Frame, time: number): Pose {
     case 'set': return SET;
     case 'sprint': { const a = sm(0, 0.18, t); return mixP(SET, sprint(gait, 1.12, 18 - 4 * sm(0.3, 1, t)), a); }
     case 'boxjump': {
-      if (t < 0.3) return mixP(sprint(gait, 1.0, 14), TAKEOFF, sm(0, 0.3, t));
-      if (t < 0.7) return mixP(TAKEOFF, TUCK, sm(0.3, 0.55, t));
-      return mixP(TUCK, CROUCH, sm(0.7, 1, t));
+      if (t < 0.08) return mixP(sprint(gait, 1.0, 14), TAKEOFF, sm(0, 0.08, t));
+      if (t < 0.8) return mixP(TAKEOFF, LEAP, sm(0.06, 0.14, t));
+      return mixP(LEAP, CROUCH, sm(0.8, 1, t));
     }
-    case 'stick': {
-      /* stick the landing, stand tall on the box, then sink again to load the leap for the rope */
-      if (t < 0.25) return mixP(CROUCH, STAND, sm(0, 0.25, t));
-      return mixP(STAND, CROUCH, sm(0.82, 1, t));
-    }
+    case 'stick': return CROUCH; /* touch down on the box and load straight into the leap for the rope */
     case 'jump': return t < 0.2 ? mixP(CROUCH, TAKEOFF, sm(0, 0.2, t)) : mixP(TAKEOFF, REACH, sm(0.35, 0.8, t));
     case 'swing': { const legs = Math.sin(f.th * 2.2) * 14; return { ...HANGP, hipL: HANGP.hipL + 14 + legs, hipR: HANGP.hipR + 10 + legs }; }
     case 'fly': {
@@ -66,8 +64,12 @@ export function poseFor(f: Frame, time: number): Pose {
     case 'launch': {
       /* from the victory pose: sink, then explode upward, arms driving overhead, legs trailing */
       if (t < LAUNCH_DIP) return mixP(WIN, CROUCH, sm(0, LAUNCH_DIP, t));
-      return mixP(TAKEOFF, { ...REACH, hipL: 8, kneeL: 20, hipR: -6, kneeR: 28 }, sm(LAUNCH_DIP, LAUNCH_DIP + 0.08, t));
+      const up = { ...REACH, hipL: 8, kneeL: 20, hipR: -6, kneeR: 28 };
+      if (t < 0.6) return mixP(TAKEOFF, up, sm(LAUNCH_DIP, LAUNCH_DIP + 0.08, t));
+      if (t < 0.92) return mixP(up, REACHLAND, sm(0.6, 0.85, t));
+      return mixP(REACHLAND, CROUCH, sm(0.92, 1, t));
     }
+    case 'perch': return mixP(CROUCH, WIN, sm(0.05, 0.4, t)); /* landed on the page: up into the victory pose */
   }
   return STAND;
 }

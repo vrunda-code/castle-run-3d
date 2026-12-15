@@ -33,12 +33,11 @@ h1,h2{font-family:var(--f-display),Impact,sans-serif;font-weight:400;line-height
 .card-foot strong{color:#fff;font-size:15px}
 .card h2{font-size:clamp(30px,3vw,42px);margin-bottom:8px}
 .card p{margin:0;color:rgba(235,234,223,.86);font-size:15px}
-.fin{position:fixed;left:0;right:0;margin:0 auto;top:14vh;z-index:3;text-align:center;width:min(640px,90vw);visibility:hidden;opacity:0;text-shadow:0 2px 30px rgba(0,0,0,.4)}
-.fin h2{font-size:clamp(40px,6vw,84px)}
+.fin{position:fixed;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(76px + 3vh) 5vw 5vh;text-align:center;visibility:hidden;opacity:0;pointer-events:none;text-shadow:0 2px 24px rgba(8,12,40,.55)}
+.fin-text{width:min(640px,90vw)}
+.fin h2{font-size:clamp(34px,4.6vw,64px)}
 .fin p{margin:12px auto 22px;max-width:46ch}
-.fin-badge{display:block;width:min(170px,30vw);height:auto;margin:0 auto 22px;transform-origin:50% 85%;filter:drop-shadow(0 18px 30px rgba(0,0,0,.45));will-change:transform}
-/* darkens the scene behind the closing badge and call to action */
-.veil{position:fixed;inset:0;z-index:2;pointer-events:none;visibility:hidden;opacity:0;background:radial-gradient(120% 90% at 50% 38%,rgba(12,16,40,.55) 0%,rgba(12,16,40,.88) 70%)}
+.fin-badge{display:block;width:min(120px,24vw);height:auto;margin:0 auto;transform-origin:50% 85%;filter:drop-shadow(0 18px 30px rgba(0,0,0,.45));will-change:transform}
 .btn{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;border-radius:999px;background:var(--orange);color:#fff;font-weight:700;text-decoration:none;transition:transform 160ms var(--ease-out),background-color 200ms var(--ease-out);pointer-events:auto}
 .btn:active{transform:scale(.97)}
 @media (hover:hover) and (pointer:fine){.btn:hover{background:#e07c3e;transform:translateY(-2px)}}
