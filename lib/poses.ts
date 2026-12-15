@@ -40,9 +40,9 @@ export function poseFor(f: Frame, time: number): Pose {
     case 'set': return SET;
     case 'sprint': { const a = sm(0, 0.18, t); return mixP(SET, sprint(gait, 1.12, 18 - 4 * sm(0.3, 1, t)), a); }
     case 'boxjump': {
-      if (t < 0.08) return mixP(sprint(gait, 1.0, 14), TAKEOFF, sm(0, 0.08, t));
-      if (t < 0.8) return mixP(TAKEOFF, LEAP, sm(0.06, 0.14, t));
-      return mixP(LEAP, CROUCH, sm(0.8, 1, t));
+      if (t < 0.15) return mixP(sprint(gait, 1.0, 14), TAKEOFF, sm(0, 0.15, t));
+      if (t < 0.7) return mixP(TAKEOFF, LEAP, sm(0.12, 0.4, t));
+      return mixP(LEAP, CROUCH, sm(0.7, 1, t));
     }
     case 'stick': return CROUCH; /* touch down on the box and load straight into the leap for the rope */
     case 'jump': return t < 0.2 ? mixP(CROUCH, TAKEOFF, sm(0, 0.2, t)) : mixP(TAKEOFF, REACH, sm(0.35, 0.8, t));

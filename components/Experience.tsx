@@ -17,11 +17,11 @@ const CAM: [number, Partial<CameraRig>][] = [
   [0, { ox: -7, oy: 2.6, oz: 10, lx: 3, ly: 1.1, fov: 38 }],
   [0.045, { ox: -2.6, oy: 1.3, oz: 6.2, lx: 2.6, ly: 1.0, fov: 42 }],
   [0.12, { ox: -3.6, oy: 1.0, oz: 7.4, lx: 4, ly: 1.2, fov: 44 }],
-  [0.148, { ox: -1.8, oy: 1.5, oz: 7.6, lx: 1.0, ly: 1.4, fov: 44 }],  // the box jump freeze: panda mid-air, its card beside it
-  [0.226, { ox: -1.8, oy: 1.5, oz: 7.6, lx: 1.0, ly: 1.4, fov: 44 }],
-  [0.3, { ox: 3.4, oy: 2.6, oz: 13, lx: -0.6, ly: 2.6, fov: 46 }],     // wide on the rope and gantry as it catches
-  [0.345, { ox: -1.5, oy: 12.5, oz: 8, lx: 1.8, ly: -1.2, fov: 52 }],  // up above the pool: the swing seen from over it
-  [0.395, { ox: -0.6, oy: 1.6, oz: 11.5, lx: 2.6, ly: 1.4, fov: 46 }], // drop back down, side-on for the flip
+  [0.15, { ox: -1.8, oy: 1.5, oz: 7.6, lx: 1.0, ly: 1.4, fov: 44 }],   // the box jump: panda mid-leap, its card beside it
+  [0.185, { ox: -1.8, oy: 1.5, oz: 7.6, lx: 1.0, ly: 1.4, fov: 44 }],
+  [0.215, { ox: 3.4, oy: 2.6, oz: 13, lx: -0.6, ly: 2.6, fov: 46 }],    // wide on the rope and gantry as it catches
+  [0.29, { ox: -1.5, oy: 12.5, oz: 8, lx: 1.8, ly: -1.2, fov: 52 }],    // up above the pool: the swing seen from over it
+  [0.365, { ox: -0.6, oy: 1.6, oz: 11.5, lx: 2.6, ly: 1.4, fov: 46 }],  // drop back down, side-on for the flip
   [0.47, { ox: -3.0, oy: 1.4, oz: 8.4, lx: 3.6, ly: 1.0, fov: 44 }],
   [0.56, { ox: -2.4, oy: 3.2, oz: 11, lx: 3.2, ly: 0.2, fov: 46 }],    // high enough to see the sweeper arm coming
   [0.63, { ox: 0.4, oy: 1.5, oz: 8.6, lx: 0.4, ly: 0.9, fov: 44 }],    // side-on as it passes under
@@ -37,15 +37,15 @@ type Card = {
   tag?: string; tags?: string[]; stats?: [string, number][]; foot?: [string, string];
 };
 const CARDS: Card[] = [
-  { a: 0.05, b: 0.125, pos: 'tl', k: '01 · Sprint', h: 'Flat out from the blocks', p: 'A short, hard run-up. Low, fast, every stride pushing the track behind.' },
-  { a: 0.147, b: 0.224, k: 'Game 02 / 05', tag: 'Power', h: 'Box Jump',
-    p: 'Four hard strides, plant, and spring up onto the FitPanda box. Stick the landing, stand tall, then launch for the rope.',
+  { a: 0.05, b: 0.098, pos: 'tl', k: '01 · Sprint', h: 'Flat out from the blocks', p: 'A short, hard run-up. Low, fast, every stride pushing the track behind.' },
+  { a: 0.106, b: 0.19, k: 'Game 02 / 05', tag: 'Power', h: 'Box Jump',
+    p: 'Four hard strides, plant, and spring up onto the FitPanda box. Land it, and launch straight off it for the rope.',
     tags: ['Speed', 'Explosive legs', 'Timing'], stats: [['Strength', 0.4], ['Skill', 0.7], ['Cardio', 0.6]], foot: ['1.1 m', 'padded FitPanda box'] },
-  { a: 0.285, b: 0.372, k: '03 · Rope Swing', h: 'Catch it in the air', p: 'Off the box, hands find the rope, and the swing carries the run out over the water.' },
-  { a: 0.385, b: 0.48, k: '04 · The Roll', h: 'Let go. Tuck. Roll.', p: 'Release at the top of the swing, a full forward roll in the air, and feet down on the far side.' },
+  { a: 0.222, b: 0.338, k: '03 · Rope Swing', h: 'Catch it in the air', p: 'Off the box, hands find the rope, and the swing carries the run out over the water.' },
+  { a: 0.355, b: 0.48, k: '04 · The Roll', h: 'Let go. Tuck. Roll.', p: 'Release at the top of the swing, a full forward roll in the air, and feet down on the far side.' },
   { a: 0.575, b: 0.68, k: '05 · The Sweeper', h: 'Jump the arm', p: 'A padded arm sweeps the lane at hip height. Time the jump, knees up, and it passes underneath.' },
 ];
-const GAMES = [[0, 'Start'], [0.045, 'Sprint'], [0.13, 'Box Jump'], [0.27, 'Rope Swing'], [0.38, 'The Roll'], [0.49, 'Run'], [0.58, 'The Sweeper'], [0.66, 'Home Straight'], [0.8, 'Finish']] as const;
+const GAMES = [[0, 'Start'], [0.045, 'Sprint'], [0.1, 'Box Jump'], [0.185, 'Rope Swing'], [0.35, 'The Roll'], [0.49, 'Run'], [0.58, 'The Sweeper'], [0.66, 'Home Straight'], [0.8, 'Finish']] as const;
 
 export default function Experience() {
   const scroller = useRef<HTMLDivElement>(null), hero = useRef<HTMLDivElement>(null), fin = useRef<HTMLDivElement>(null);

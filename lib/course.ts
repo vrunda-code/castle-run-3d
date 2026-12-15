@@ -6,7 +6,7 @@
    across every phase boundary (no velocity jumps). Vertical motion and body orientation come from the
    phase: ground running, ballistic arcs, a pendulum on the rope, the flip off the rope, the sweeper jump.
 
-   The course, in order: short sprint -> box jump (held mid-air over the box, legs split, while its card shows) -> leap off the box for the rope -> swing over the pool -> let go into a forward flip-roll
+   The course, in order: short sprint -> box jump (one continuous leap, legs split, its card up while it jumps) -> leap off the box for the rope -> swing over the pool -> let go into a forward flip-roll
    -> land and run -> jump the sweeper (a padded arm swinging across the lane) -> run home to the finish
    -> celebrate, then spring up: the camera rises with the panda so the stadium drops away, and the panda lands standing
    on the final page (perch) before the FitPanda badge drops in above it. */
@@ -33,8 +33,6 @@ export const FINISH_X = 76;
 export const LAUNCH_DIP = 0.08; // share of the launch phase spent crouching before the spring
 export const PAGE_Y = 40;       // height of the final page the panda lands on, well above the stadium
 const LAUNCH_APEX = PAGE_Y + 4;
-/* the box jump is frozen in the air (over the near edge of the box, legs split) for this part of its phase */
-const BOX_HOLD: [number, number] = [0.12, 0.8];
 
 const xC = PIVOT.x + R * Math.sin(TH_CATCH);
 const xR = PIVOT.x + R * Math.sin(TH_RELEASE);
@@ -43,7 +41,7 @@ const yR = PIVOT.y - R * Math.cos(TH_RELEASE);
 
 /* phases, in scroll progress */
 export const PH = {
-  set: [0, 0.045], sprint: [0.045, 0.13], boxjump: [0.13, 0.25], stick: [0.25, 0.27], jump: [0.27, 0.3], swing: [0.3, 0.38], fly: [0.38, 0.46],
+  set: [0, 0.045], sprint: [0.045, 0.13], boxjump: [0.13, 0.165], stick: [0.165, 0.185], jump: [0.185, 0.215], swing: [0.215, 0.35], fly: [0.35, 0.46],
   land: [0.46, 0.49], run2: [0.49, 0.6], hurdle: [0.6, 0.66], run3: [0.66, 0.8], finish: [0.8, 0.87], launch: [0.87, 0.95], perch: [0.95, 1.0001],
 } as const;
 export type Phase = keyof typeof PH;
@@ -51,7 +49,7 @@ export type Phase = keyof typeof PH;
 
 /* x keyframes [u, x] -> monotone cubic (Fritsch-Carlson), C1 continuous */
 const KX: [number, number][] = [
-  [0, START_X], [0.045, START_X], [0.13, BOX_TAKEOFF], [0.13 + 0.12 * BOX_HOLD[0], 28.55], [0.13 + 0.12 * BOX_HOLD[1], 28.95], [0.25, BOX_STAND], [0.27, BOX_STAND], [0.3, xC], [0.38, xR], [0.46, LAND_X], [0.49, 49.6], [0.6, HURDLE.x0],
+  [0, START_X], [0.045, START_X], [0.13, BOX_TAKEOFF], [0.165, BOX_STAND], [0.185, BOX_STAND], [0.215, xC], [0.35, xR], [0.46, LAND_X], [0.49, 49.6], [0.6, HURDLE.x0],
   [0.66, HURDLE.x1], [0.8, FINISH_X - 1], [0.87, FINISH_X], [1, FINISH_X],
 ];
 const mono = (() => {
@@ -108,10 +106,8 @@ export function sample(u: number, out?: Frame): Frame {
   switch (phase) {
     case 'boxjump': {
       const s = (x - BOX_TAKEOFF) / (BOX_STAND - BOX_TAKEOFF); y = qb(0, 2.6, BOX.h, s); // clears the edge by ~0.5 m
-      /* the jump clip runs to its airborne frame, holds there through the freeze, then finishes into the landing */
-      const [h0, h1] = BOX_HOLD;
-      f.ct = t < h0 ? 0.45 * (t / h0) : t < h1 ? 0.45 + 0.03 * ((t - h0) / (h1 - h0)) : 0.48 + 0.52 * ((t - h1) / (1 - h1));
-      f.split = THREE.MathUtils.smoothstep(t, h0 - 0.04, h0 + 0.08) * (1 - THREE.MathUtils.smoothstep(t, h1, h1 + 0.1));
+      /* no pause: the legs open into a split through the middle of the leap and close again for the landing */
+      f.split = THREE.MathUtils.smoothstep(t, 0.15, 0.4) * (1 - THREE.MathUtils.smoothstep(t, 0.68, 0.9));
       break;
     }
     case 'stick': y = BOX.h; break; /* stopped on top of the box while its card is up */
