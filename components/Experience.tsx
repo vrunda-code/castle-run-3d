@@ -28,8 +28,8 @@ const CAM: [number, Partial<CameraRig>][] = [
   [0.7, { ox: -3.2, oy: 1.5, oz: 8, lx: 4, ly: 1.1, fov: 42 }],
   [0.8, { ox: 5.2, oy: 1.5, oz: 7.6, lx: -0.4, ly: 1.9, fov: 38 }],
   [0.87, { ox: 5.2, oy: 1.5, oz: 7.6, lx: -0.4, ly: 1.9, fov: 38 }],
-  [0.95, { ox: 0, oy: 1.35, oz: 11.5, lx: 0, ly: 1.35, fov: 40 }],    // the final page: panda centred, badge above, text below
-  [1, { ox: 0, oy: 1.35, oz: 11.5, lx: 0, ly: 1.35, fov: 40 }],
+  [0.95, { ox: 0, oy: 1.2, oz: 9, lx: 0, ly: 1.2, fov: 40 }],    // the final page: panda centred, badge above, text below
+  [1, { ox: 0, oy: 1.2, oz: 9, lx: 0, ly: 1.2, fov: 40 }],
 ];
 
 type Card = {

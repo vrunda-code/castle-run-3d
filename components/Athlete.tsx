@@ -66,6 +66,18 @@ export function useCharacter() {
   return data;
 }
 
+/* The final-page pose, laid over the idle clip: left arm folded across the chest, right hand up in a thumbs up
+   (fingers curled into a fist, thumb straight). Local bone rotations (XYZ euler, radians), blended in by frame.cheer. */
+/* Rig axes (Mixamo-style, bones along +Y from the T-pose): Arm x lowers/raises, Arm z swings forward/back (mirrored
+   left/right), ForeArm z bends the elbow forward. Tuned in the browser against hand and elbow positions. */
+const CHEER: Record<string, [number, number, number]> = {
+  LeftArm: [-1.6, 1.0, -0.5], LeftForeArm: [0, 0, -1.4], LeftHand: [0, 0, 0],      // folded across the chest
+  RightArm: [-1.55, 0, 0.5], RightForeArm: [0, 0, 2.1], RightHand: [0, 0.75, 0.6], // forearm up, paw turned thumb-up
+  RightHandIndex1: [0, 0, -1.6], RightHandIndex2: [0, 0, -1.6],                    // fingers curled into a fist
+  RightHandThumb1: [0, 0, 0], RightHandThumb2: [0, 0, 0],                          // thumb straight up
+};
+const qT = new THREE.Quaternion(), eT = new THREE.Euler();
+
 function Rigged({ data, frame }: { data: Loaded; frame: React.RefObject<Frame> }) {
   const outer = useRef<THREE.Group>(null!), spin = useRef<THREE.Group>(null!);
   const { model, mixer, actions } = useMemo(() => {
@@ -89,6 +101,7 @@ function Rigged({ data, frame }: { data: Loaded; frame: React.RefObject<Frame> }
     }
     return { model, mixer, actions };
   }, [data]);
+  const cheerBones = useMemo(() => Object.keys(CHEER).map(n => [n, model.getObjectByName(n)] as const).filter(([, b]) => b), [model]);
   const legs = useMemo(() => ({ L: model.getObjectByName('LeftUpLeg') ?? model.getObjectByProperty('name', 'mixamorigLeftUpLeg'), R: model.getObjectByName('RightUpLeg') ?? model.getObjectByProperty('name', 'mixamorigRightUpLeg') }), [model]);
   const w = useRef<Partial<Record<ClipName, number>>>({}), clock = useRef<Partial<Record<ClipName, number>>>({});
 
@@ -110,6 +123,7 @@ function Rigged({ data, frame }: { data: Loaded; frame: React.RefObject<Frame> }
     }
     mixer.update(0);
     /* box jump freeze: open the legs into a split on top of the clip (thighs swing in their sagittal plane) */
+    if (f.cheer > 0.001) for (const [n, b] of cheerBones) { const e = CHEER[n]; qT.setFromEuler(eT.set(e[0], e[1], e[2])); b!.quaternion.slerp(qT, f.cheer); }
     if (f.split > 0.001) { if (legs.L) legs.L.rotation.x -= 1.05 * f.split; if (legs.R) legs.R.rotation.x += 0.85 * f.split; }
   });
 

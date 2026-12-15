@@ -91,17 +91,18 @@ export type Frame = {
   hands: THREE.Vector3 | null;        // where the hands hold the rope (for the physics joint)
   spin: number;                       // extra pitch about the body's centre (the flip), added to tilt, never smoothed
   ct: number;                         // clip progress 0..1 for progress-driven clips (usually = t; held during the box jump freeze)
+  cheer: number;                      // 0..1 blend into the final-page pose (one arm folded, thumbs up)
   yaw: number;                        // turn about y: 0 = facing down the course, -PI/2 = facing the camera
   split: number;                      // 0..1 extra leg split (front thigh forward, back thigh back), for the box jump freeze
 };
 export const SPIN_PIVOT = 0.95;       // height of the body's centre above the root, the flip turns around it
 
 export function sample(u: number, out?: Frame): Frame {
-  const f: Frame = out ?? { phase: 'set', t: 0, root: new THREE.Vector3(), tilt: 0, gait: 0, th: 0, hands: null, spin: 0, ct: 0, split: 0, yaw: 0 };
+  const f: Frame = out ?? { phase: 'set', t: 0, root: new THREE.Vector3(), tilt: 0, gait: 0, th: 0, hands: null, spin: 0, ct: 0, split: 0, yaw: 0, cheer: 0 };
   let phase: Phase = 'perch';
   for (const k of Object.keys(PH) as Phase[]) { if (u < PH[k][1]) { phase = k; break; } }
   const t = local(u, PH[phase]), x = courseX(u);
-  f.phase = phase; f.t = t; f.tilt = 0; f.th = 0; f.hands = null; f.spin = 0; f.ct = t; f.split = 0; f.yaw = 0;
+  f.phase = phase; f.t = t; f.tilt = 0; f.th = 0; f.hands = null; f.spin = 0; f.ct = t; f.split = 0; f.yaw = 0; f.cheer = 0;
   f.gait = (x / STRIDE) * Math.PI * 2;
   let y = 0;
   switch (phase) {
@@ -136,7 +137,7 @@ export function sample(u: number, out?: Frame): Frame {
       else { const q = (p - 0.6) / 0.4; y = LAUNCH_APEX - (LAUNCH_APEX - PAGE_Y) * q * q; }
       break;
     }
-    case 'perch': y = PAGE_Y; f.yaw = -Math.PI / 2 * THREE.MathUtils.smoothstep(t, 0.05, 0.4); break; /* turn to face us */
+    case 'perch': y = PAGE_Y; f.yaw = -Math.PI / 2 * THREE.MathUtils.smoothstep(t, 0.05, 0.4); f.cheer = THREE.MathUtils.smoothstep(t, 0.15, 0.5); break; /* turn to face us */
     case 'hurdle': { const s = (x - HURDLE.x0) / (HURDLE.x1 - HURDLE.x0); y = qb(0, HURDLE.apex * 2, 0, s); f.tilt = -0.12 * Math.sin(Math.PI * s); break; }
     default: y = 0;
   }
