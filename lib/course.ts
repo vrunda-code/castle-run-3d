@@ -37,6 +37,14 @@ export const PH = {
 } as const;
 export type Phase = keyof typeof PH;
 
+/* Each game is staged as its own event. VENUE_CUTS swap the set dressing (stadium -> aqua deck -> sweeper arena)
+   under a full-screen wipe; SHOT_CUTS are hard camera cuts (every venue cut, plus the rope release, where the
+   rope swing hands over to the roll). Everything keys off the same scroll value, so it works in both directions. */
+export const VENUE_CUTS = [0.2, 0.53] as const;
+export const SHOT_CUTS = [0.2, 0.37, 0.53] as const;
+export const venueOf = (u: number) => VENUE_CUTS.filter(c => u >= c).length;
+export const shotOf = (u: number) => SHOT_CUTS.filter(c => u >= c).length;
+
 /* x keyframes [u, x] -> monotone cubic (Fritsch-Carlson), C1 continuous */
 const KX: [number, number][] = [
   [0, 0], [0.04, 0], [0.24, TAKEOFF_X], [0.27, xC], [0.37, xR], [0.46, LAND_X], [0.49, 49.6], [0.6, HURDLE.x0],

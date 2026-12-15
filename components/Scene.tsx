@@ -6,12 +6,12 @@ import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer, AdaptiveDpr } from '@react-three/drei';
 import { Physics } from '@react-three/rapier';
-import World from './World';
+import World, { Venue } from './World';
 import Rope from './Rope';
 import Athlete from './Athlete';
 import Backdrop, { HAZE } from './Backdrop';
 import { S } from '@/lib/store';
-import { sample, type Frame } from '@/lib/course';
+import { sample, shotOf, type Frame } from '@/lib/course';
 import { boot } from '@/lib/loading';
 
 const SUN = new THREE.Vector3(70, 42, 55).normalize();
@@ -40,10 +40,12 @@ function CameraRig({ frame }: { frame: React.RefObject<Frame> }) {
   const cam = useThree(s => s.camera) as THREE.PerspectiveCamera;
   const pos = useMemo(() => new THREE.Vector3(-7, 2.6, 10), []), look = useMemo(() => new THREE.Vector3(3, 1, 0), []);
   const tp = useMemo(() => new THREE.Vector3(), []), tl = useMemo(() => new THREE.Vector3(), []);
-  const first = useRef(true);
+  const first = useRef(true), shot = useRef(-1);
   useFrame((_, dtRaw) => {
     const f = frame.current; if (!f) return;
     const r = S.rig, dt = Math.min(dtRaw, 0.05);
+    /* a new shot is a hard cut: jump straight to its framing instead of gliding there */
+    const sh = shotOf(S.u); if (sh !== shot.current) { shot.current = sh; first.current = true; }
     tp.set(f.root.x + r.ox, Math.max(0.35, f.root.y * 0.7 + r.oy), r.oz);
     tl.set(f.root.x + r.lx, f.root.y * 0.8 + r.ly, 0);
     const k = S.reduced || first.current ? 1 : 1 - Math.exp(-dt * 4.2);
@@ -66,6 +68,8 @@ function Warmup() {
     const go = async () => {
       if (started || !boot.isDone('character') || !boot.isDone('sky')) return;
       started = true; boot.set('warmup', 0.15);
+      S.showAll = true; /* hidden venues are skipped by compile, so show them all for the warm-up */
+      for (let i = 0; i < 2; i++) await new Promise(r => requestAnimationFrame(r)); /* let every Venue apply it */
       try { await gl.compileAsync(scene, camera); } catch (e) { console.warn('shader warm-up failed', e); }
       if (!live) return;
       scene.traverse(o => { const m = (o as THREE.Mesh).material; if (!m) return;
@@ -78,7 +82,7 @@ function Warmup() {
   useFrame(() => {
     if (frames.current < 0 || boot.get().ready) return;
     frames.current++; boot.set('warmup', 0.7 + frames.current * 0.08);
-    if (frames.current >= 4) boot.ready();
+    if (frames.current >= 4) { S.showAll = false; boot.ready(); }
   });
   return null;
 }
@@ -107,7 +111,7 @@ export default function Scene({ onMode }: { onMode?: (m: 'rigged' | 'placeholder
       <Suspense fallback={null}>
         <Physics gravity={[0, -9.81, 0]} timeStep={1 / 60}>
           <World />
-          <Rope frame={frame} />
+          <Venue id={1}><Rope frame={frame} /></Venue>
           <Athlete frame={frame} onMode={onMode} />
         </Physics>
       </Suspense>
