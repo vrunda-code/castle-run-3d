@@ -40,7 +40,7 @@ function CameraRig({ frame }: { frame: React.RefObject<Frame> }) {
   const cam = useThree(s => s.camera) as THREE.PerspectiveCamera;
   const pos = useMemo(() => new THREE.Vector3(-7, 2.6, 10), []), look = useMemo(() => new THREE.Vector3(3, 1, 0), []);
   const tp = useMemo(() => new THREE.Vector3(), []), tl = useMemo(() => new THREE.Vector3(), []);
-  const first = useRef(true);
+  const first = useRef(true), scr = useMemo(() => new THREE.Vector3(), []);
   useFrame((_, dtRaw) => {
     const f = frame.current; if (!f) return;
     const r = S.rig, dt = Math.min(dtRaw, 0.05);
@@ -53,6 +53,8 @@ function CameraRig({ frame }: { frame: React.RefObject<Frame> }) {
     first.current = false;
     pos.lerp(tp, k); look.lerp(tl, k);
     cam.position.copy(pos); cam.lookAt(look);
+    cam.updateMatrixWorld();
+    scr.copy(f.root); scr.y += 1.0; scr.project(cam); S.scr.x = scr.x; S.scr.y = scr.y;
     if (Math.abs(cam.fov - r.fov) > 0.01) { cam.fov += (r.fov - cam.fov) * k; cam.updateProjectionMatrix(); }
   });
   return null;

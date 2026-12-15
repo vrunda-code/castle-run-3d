@@ -21,7 +21,9 @@ const CAM: [number, Partial<CameraRig>][] = [
   [0.185, { ox: -1.8, oy: 1.5, oz: 7.6, lx: 1.0, ly: 1.4, fov: 44 }],
   [0.215, { ox: 3.4, oy: 2.6, oz: 13, lx: -0.6, ly: 2.6, fov: 46 }],    // wide on the rope and gantry as it catches
   [0.29, { ox: -1.5, oy: 12.5, oz: 8, lx: 1.8, ly: -1.2, fov: 52 }],    // up above the pool: the swing seen from over it
-  [0.365, { ox: -0.6, oy: 1.6, oz: 11.5, lx: 2.6, ly: 1.4, fov: 46 }],  // drop back down, side-on for the flip
+  [0.35, { ox: -0.6, oy: 1.6, oz: 9.5, lx: 1.6, ly: 1.4, fov: 44 }],    // drop back down, side-on as it lets go
+  [0.375, { ox: -0.4, oy: 1.1, oz: 6.2, lx: 1.0, ly: 1.3, fov: 38 }],   // zoom in tight on the roll, its card beside it
+  [0.44, { ox: -0.4, oy: 1.0, oz: 6.2, lx: 1.0, ly: 1.2, fov: 38 }],
   [0.47, { ox: -3.0, oy: 1.4, oz: 8.4, lx: 3.6, ly: 1.0, fov: 44 }],
   [0.56, { ox: -2.4, oy: 3.2, oz: 11, lx: 3.2, ly: 0.2, fov: 46 }],    // high enough to see the sweeper arm coming
   [0.63, { ox: 0.4, oy: 1.5, oz: 8.6, lx: 0.4, ly: 0.9, fov: 44 }],    // side-on as it passes under
@@ -33,16 +35,18 @@ const CAM: [number, Partial<CameraRig>][] = [
 ];
 
 type Card = {
-  a: number; b: number; k: string; h: string; p: string; pos?: 'tl';
+  a: number; b: number; k: string; h: string; p: string; pos?: 'tl'; pin?: boolean; // pin: kept beside the panda on screen
   tag?: string; tags?: string[]; stats?: [string, number][]; foot?: [string, string];
 };
 const CARDS: Card[] = [
-  { a: 0.05, b: 0.098, pos: 'tl', k: '01 · Sprint', h: 'Flat out from the blocks', p: 'A short, hard run-up. Low, fast, every stride pushing the track behind.' },
-  { a: 0.106, b: 0.19, k: 'Game 02 / 05', tag: 'Power', h: 'Box Jump',
+  { a: 0.05, b: 0.105, pos: 'tl', k: '01 · Sprint', h: 'Flat out from the blocks', p: 'A short, hard run-up. Low, fast, every stride pushing the track behind.' },
+  { a: 0.115, b: 0.19, pin: true, k: 'Game 02 / 05', tag: 'Power', h: 'Box Jump',
     p: 'Four hard strides, plant, and spring up onto the FitPanda box. Land it, and launch straight off it for the rope.',
     tags: ['Speed', 'Explosive legs', 'Timing'], stats: [['Strength', 0.4], ['Skill', 0.7], ['Cardio', 0.6]], foot: ['1.1 m', 'padded FitPanda box'] },
   { a: 0.222, b: 0.338, k: '03 · Rope Swing', h: 'Catch it in the air', p: 'Off the box, hands find the rope, and the swing carries the run out over the water.' },
-  { a: 0.355, b: 0.48, k: '04 · The Roll', h: 'Let go. Tuck. Roll.', p: 'Release at the top of the swing, a full forward roll in the air, and feet down on the far side.' },
+  { a: 0.36, b: 0.455, pin: true, k: 'Game 04 / 05', tag: 'Agility', h: 'The Roll',
+    p: 'Let go at the top of the swing, tuck tight, and turn one full forward roll in the air before the feet find the deck.',
+    tags: ['Release timing', 'Air awareness', 'Core'], stats: [['Strength', 0.45], ['Skill', 0.9], ['Cardio', 0.35]], foot: ['360°', 'forward roll off the rope'] },
   { a: 0.575, b: 0.68, k: '05 · The Sweeper', h: 'Jump the arm', p: 'A padded arm sweeps the lane at hip height. Time the jump, knees up, and it passes underneath.' },
 ];
 const GAMES = [[0, 'Start'], [0.045, 'Sprint'], [0.1, 'Box Jump'], [0.185, 'Rope Swing'], [0.35, 'The Roll'], [0.49, 'Run'], [0.58, 'The Sweeper'], [0.66, 'Home Straight'], [0.8, 'Finish']] as const;
@@ -90,7 +94,18 @@ export default function Experience() {
       tl.to(badge.current, { y: 0, rotation: 0, duration: DOWN, ease: 'power2.in' }, D + FALL + UP);
       tl.fromTo(finText.current, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.018, ease: 'power2.out' }, D + FALL + 0.004);
     });
-    return () => ctx.revert();
+    /* pinned cards follow the panda: just right of it, vertically centred on its chest, kept on screen (desktop only) */
+    const pin = () => {
+      if (innerWidth <= 800) return;
+      CARDS.forEach((c, i) => {
+        const el = cards.current[i]; if (!c.pin || !el || el.style.visibility === 'hidden') return;
+        const px = (S.scr.x + 1) / 2 * innerWidth, py = (1 - S.scr.y) / 2 * innerHeight, w = el.offsetWidth, h = el.offsetHeight;
+        el.style.left = Math.min(Math.max(px + Math.max(70, innerWidth * 0.05), 16), innerWidth - w - 16) + 'px';
+        el.style.top = Math.min(Math.max(py - h * 0.5, 86), innerHeight - h - 16) + 'px';
+      });
+    };
+    gsap.ticker.add(pin);
+    return () => { gsap.ticker.remove(pin); ctx.revert(); };
   }, []);
 
   return (
@@ -108,7 +123,7 @@ export default function Experience() {
         <p>One athlete. Every obstacle. Scroll to run it.</p>
       </div>
       {CARDS.map((c, i) => (
-        <article key={c.k} className={'card' + (c.pos === 'tl' ? ' card-tl' : '') + (c.stats ? ' card-game' : '')} ref={el => { cards.current[i] = el; }}>
+        <article key={c.k} className={'card' + (c.pos === 'tl' ? ' card-tl' : '') + (c.pin ? ' card-pin' : '') + (c.stats ? ' card-game' : '')} ref={el => { cards.current[i] = el; }}>
           <div className="card-head"><b>{c.k}</b>{c.tag && <span className="card-tag">{c.tag}</span>}</div>
           <h2>{c.h}</h2><p>{c.p}</p>
           {c.tags && <ul className="card-tags">{c.tags.map(t => <li key={t}>{t}</li>)}</ul>}

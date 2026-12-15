@@ -10,4 +10,5 @@ export const S = {
   u: 0, // course progress 0..1, scrubbed by ScrollTrigger
   rig: { ox: -7, oy: 2.6, oz: 10, lx: 3, ly: 1.1, fov: 38 } as CameraRig,
   reduced: false,
+  scr: { x: 0, y: 0 }, // the athlete's chest projected to the screen (NDC, -1..1), for pinning cards beside it
 };
