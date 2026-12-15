@@ -10,4 +10,5 @@ export const S = {
   u: 0, // course progress 0..1, scrubbed by ScrollTrigger
   rig: { ox: -7, oy: 2.6, oz: 10, lx: 3, ly: 1.1, fov: 38 } as CameraRig,
   reduced: false,
+  dusk: 0, // 0 midday .. 1 sunset, from duskAt(u); drives the sky, sun, sky light and fog
 };
