@@ -35,8 +35,9 @@ const SHOTS: Key[][] = [
     [0.6, { ox: -1.6, oy: 2.2, oz: 10, lx: 2.2, ly: 0.6, fov: 46 }],
     [0.63, { ox: 0.4, oy: 1.5, oz: 8.6, lx: 0.4, ly: 0.9, fov: 44 }],
     [0.7, { ox: -3.2, oy: 1.5, oz: 8, lx: 4, ly: 1.1, fov: 42 }],
-    [0.9, { ox: 5.2, oy: 1.5, oz: 7.6, lx: -0.4, ly: 1.9, fov: 38 }],
-    [1, { ox: 5.2, oy: 1.5, oz: 7.6, lx: -0.4, ly: 1.9, fov: 38 }],
+    [0.82, { ox: 5.2, oy: 1.5, oz: 7.6, lx: -0.4, ly: 1.9, fov: 38 }],
+    [0.88, { ox: 6.4, oy: 1.2, oz: 9.4, lx: -0.6, ly: 2.4, fov: 40 }], // wide enough to watch the launch leave the frame
+    [1, { ox: 6.4, oy: 1.2, oz: 9.4, lx: -0.6, ly: 2.4, fov: 40 }],
   ],
 ];
 
@@ -46,10 +47,11 @@ const CARDS = [
   { a: 0.36, b: 0.48, k: '03 · The Roll', h: 'Let go. Tuck. Roll.', p: 'Release at the top of the swing, a full forward roll in the air, and feet down on the far side.' },
   { a: 0.545, b: 0.68, k: '04 · The Sweeper', h: 'Jump the arm', p: 'A padded arm sweeps the lane at hip height. Time the jump, knees up, and it passes underneath.' },
 ];
-const GAMES = [[0, 'Start'], [0.04, 'Sprint'], [0.24, 'Rope Swing'], [0.37, 'The Roll'], [0.49, 'Run'], [0.58, 'The Sweeper'], [0.66, 'Home Straight'], [0.9, 'Finish']] as const;
+const GAMES = [[0, 'Start'], [0.04, 'Sprint'], [0.24, 'Rope Swing'], [0.37, 'The Roll'], [0.49, 'Run'], [0.58, 'The Sweeper'], [0.66, 'Home Straight'], [0.8, 'Finish']] as const;
 
 export default function Experience() {
   const scroller = useRef<HTMLDivElement>(null), hero = useRef<HTMLDivElement>(null), fin = useRef<HTMLDivElement>(null);
+  const badge = useRef<HTMLImageElement>(null), finText = useRef<HTMLDivElement>(null), veil = useRef<HTMLDivElement>(null);
   const cards = useRef<(HTMLElement | null)[]>([]), bar = useRef<HTMLDivElement>(null), label = useRef<HTMLSpanElement>(null);
   const [, setMode] = useState<'rigged' | 'placeholder' | null>(null);
   const onMode = useCallback((m: 'rigged' | 'placeholder') => setMode(m), []);
@@ -82,7 +84,16 @@ export default function Experience() {
         tl.fromTo(el, { autoAlpha: 0, y: 26 }, { autoAlpha: 1, y: 0, duration: 0.012, ease: 'power2.out' }, c.a);
         tl.to(el, { autoAlpha: 0, y: -18, duration: 0.012, ease: 'power2.out' }, c.b - 0.012);
       });
-      tl.fromTo(fin.current, { autoAlpha: 0, y: 26 }, { autoAlpha: 1, y: 0, duration: 0.02, ease: 'power2.out' }, 0.95);
+      /* the badge drop: the panda has launched out of the top of frame; the FitPanda badge falls back down in its place.
+         power2.in on the way down is constant acceleration (gravity), then a short rebound and settle as it lands. */
+      const D = 0.93, FALL = 0.026, UP = 0.006, DOWN = 0.006;
+      tl.fromTo(veil.current, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.03, ease: 'none' }, 0.915);
+      tl.set(fin.current, { autoAlpha: 1 }, D);
+      tl.fromTo(badge.current, { yPercent: 0, y: () => -innerHeight * 0.75, rotation: -24 },
+        { y: 0, rotation: 7, duration: FALL, ease: 'power2.in' }, D);
+      tl.to(badge.current, { y: () => -innerHeight * 0.035, rotation: -3, duration: UP, ease: 'power2.out' }, D + FALL);
+      tl.to(badge.current, { y: 0, rotation: 0, duration: DOWN, ease: 'power2.in' }, D + FALL + UP);
+      tl.fromTo(finText.current, { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.02, ease: 'power2.out' }, D + FALL + 0.004);
     });
     return () => ctx.revert();
   }, []);
@@ -106,10 +117,14 @@ export default function Experience() {
           <b>{c.k}</b><h2>{c.h}</h2><p>{c.p}</p>
         </article>
       ))}
+      <div className="veil" ref={veil} aria-hidden="true" />
       <div className="fin" ref={fin}>
-        <h2>Got a game? Let&apos;s back it.</h2>
-        <p>Tournaments, leagues, one-off events. If it gets people moving, we want to be there.</p>
-        <a className="btn" href="#">Apply for sponsorship</a>
+        <img ref={badge} className="fin-badge" src="/brand/badge.png" alt="FitPanda" width={600} height={747} />
+        <div ref={finText}>
+          <h2>Got a game? Let&apos;s back it.</h2>
+          <p>Tournaments, leagues, one-off events. If it gets people moving, we want to be there.</p>
+          <a className="btn" href="#">Apply for sponsorship</a>
+        </div>
       </div>
       <div ref={scroller} className="scroller" />
     </>

@@ -7,7 +7,8 @@
    phase: ground running, ballistic arcs, a pendulum on the rope, the flip off the rope, the sweeper jump.
 
    The course, in order: sprint -> leap for the rope -> swing over the pool -> let go into a forward flip-roll
-   -> land and run -> jump the sweeper (a padded arm swinging across the lane) -> run home to the finish. */
+   -> land and run -> jump the sweeper (a padded arm swinging across the lane) -> run home to the finish
+   -> celebrate, then launch straight up out of frame (the FitPanda badge falls back down in its place). */
 import * as THREE from 'three';
 
 export const PIVOT = new THREE.Vector3(36, 8.2, 0); // rope anchor on the gantry beam
@@ -24,6 +25,7 @@ export const LAND_X = 48.2;                                    // touch-down aft
 export const SWEEP = { x: 60, post: -4.2, len: 7.8, y: 0.62, r: 0.24 }; // reach stops short of the ad boards
 export const HURDLE = { x0: 58.3, x1: 61.9, apex: 1.32 };
 export const FINISH_X = 76;
+export const LAUNCH_DIP = 0.06; // share of the launch phase spent crouching before the spring
 
 const xC = PIVOT.x + R * Math.sin(TH_CATCH);
 const xR = PIVOT.x + R * Math.sin(TH_RELEASE);
@@ -33,7 +35,7 @@ const yR = PIVOT.y - R * Math.cos(TH_RELEASE);
 /* phases, in scroll progress */
 export const PH = {
   set: [0, 0.04], sprint: [0.04, 0.24], jump: [0.24, 0.27], swing: [0.27, 0.37], fly: [0.37, 0.46],
-  land: [0.46, 0.49], run2: [0.49, 0.6], hurdle: [0.6, 0.66], run3: [0.66, 0.88], finish: [0.88, 1.0001],
+  land: [0.46, 0.49], run2: [0.49, 0.6], hurdle: [0.6, 0.66], run3: [0.66, 0.8], finish: [0.8, 0.88], launch: [0.88, 1.0001],
 } as const;
 export type Phase = keyof typeof PH;
 
@@ -45,7 +47,7 @@ export const shotOf = (u: number) => SHOT_CUTS.filter(c => u >= c).length;
 /* x keyframes [u, x] -> monotone cubic (Fritsch-Carlson), C1 continuous */
 const KX: [number, number][] = [
   [0, 0], [0.04, 0], [0.24, TAKEOFF_X], [0.27, xC], [0.37, xR], [0.46, LAND_X], [0.49, 49.6], [0.6, HURDLE.x0],
-  [0.66, HURDLE.x1], [0.88, FINISH_X - 1], [1, FINISH_X],
+  [0.66, HURDLE.x1], [0.8, FINISH_X - 1], [0.88, FINISH_X], [1, FINISH_X],
 ];
 const mono = (() => {
   const n = KX.length, xs = KX.map(k => k[0]), ys = KX.map(k => k[1]);
@@ -88,7 +90,7 @@ export const SPIN_PIVOT = 0.95;       // height of the body's centre above the r
 
 export function sample(u: number, out?: Frame): Frame {
   const f: Frame = out ?? { phase: 'set', t: 0, root: new THREE.Vector3(), tilt: 0, gait: 0, th: 0, hands: null, spin: 0 };
-  let phase: Phase = 'finish';
+  let phase: Phase = 'launch';
   for (const k of Object.keys(PH) as Phase[]) { if (u < PH[k][1]) { phase = k; break; } }
   const t = local(u, PH[phase]), x = courseX(u);
   f.phase = phase; f.t = t; f.tilt = 0; f.th = 0; f.hands = null; f.spin = 0;
@@ -108,6 +110,12 @@ export function sample(u: number, out?: Frame): Frame {
       const s = (x - xR) / (LAND_X - xR);
       y = qb(yR, 4.9, 0, s); f.tilt = TH_RELEASE * (1 - s) * (1 - s);
       f.spin = -Math.PI * 2 * THREE.MathUtils.smootherstep(s, 0.06, 0.84);
+      break;
+    }
+    case 'launch': {
+      /* a dip, then a huge spring straight up: rising and decelerating under gravity, out of frame by t ~ 0.3 */
+      const s = Math.max(0, (t - LAUNCH_DIP) / (1 - LAUNCH_DIP));
+      y = 34 * s - 12 * s * s;
       break;
     }
     case 'hurdle': { const s = (x - HURDLE.x0) / (HURDLE.x1 - HURDLE.x0); y = qb(0, HURDLE.apex * 2, 0, s); f.tilt = -0.12 * Math.sin(Math.PI * s); break; }

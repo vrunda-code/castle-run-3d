@@ -46,8 +46,9 @@ function CameraRig({ frame }: { frame: React.RefObject<Frame> }) {
     const r = S.rig, dt = Math.min(dtRaw, 0.05);
     /* a new shot is a hard cut: jump straight to its framing instead of gliding there */
     const sh = shotOf(S.u); if (sh !== shot.current) { shot.current = sh; first.current = true; }
-    tp.set(f.root.x + r.ox, Math.max(0.35, f.root.y * 0.7 + r.oy), r.oz);
-    tl.set(f.root.x + r.lx, f.root.y * 0.8 + r.ly, 0);
+    const ry = f.phase === 'launch' ? 0 : f.root.y; /* hold the shot while the panda launches out of the top of it */
+    tp.set(f.root.x + r.ox, Math.max(0.35, ry * 0.7 + r.oy), r.oz);
+    tl.set(f.root.x + r.lx, ry * 0.8 + r.ly, 0);
     const k = S.reduced || first.current ? 1 : 1 - Math.exp(-dt * 4.2);
     first.current = false;
     pos.lerp(tp, k); look.lerp(tl, k);

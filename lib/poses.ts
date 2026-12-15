@@ -2,7 +2,7 @@
    Angles in degrees, sagittal plane, forward = positive.
    lean: torso pitch. hip: thigh angle from vertical. knee: flex (shin folds back).
    sh: shoulder angle relative to the torso. el: elbow flex. dy: pelvis height offset in metres. */
-import type { Frame } from './course';
+import { LAUNCH_DIP, type Frame } from './course';
 
 export type Pose = { lean: number; hipL: number; kneeL: number; hipR: number; kneeR: number; shL: number; elL: number; shR: number; elR: number; dy: number; head: number };
 export const POSE_KEYS: (keyof Pose)[] = ['lean', 'hipL', 'kneeL', 'hipR', 'kneeR', 'shL', 'elL', 'shR', 'elR', 'dy', 'head'];
@@ -53,6 +53,11 @@ export function poseFor(f: Frame, time: number): Pose {
     }
     case 'run3': return sprint(gait, 1.0 - 0.4 * sm(0.75, 1, t), 14);
     case 'finish': return mixP(sprint(gait, 0.5, 8), WIN, sm(0.3, 0.9, t));
+    case 'launch': {
+      /* from the victory pose: sink, then explode upward, arms driving overhead, legs trailing */
+      if (t < LAUNCH_DIP) return mixP(WIN, CROUCH, sm(0, LAUNCH_DIP, t));
+      return mixP(TAKEOFF, { ...REACH, hipL: 8, kneeL: 20, hipR: -6, kneeR: 28 }, sm(LAUNCH_DIP, LAUNCH_DIP + 0.08, t));
+    }
   }
   return STAND;
 }
