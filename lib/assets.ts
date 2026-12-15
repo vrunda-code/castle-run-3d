@@ -7,7 +7,7 @@ export type ClipName = (typeof CLIP_NAMES)[number];
 
 /* which clip each course phase wants, in order of preference */
 export const PHASE_CLIPS: Record<string, ClipName[]> = {
-  set: ['set', 'idle'], sprint: ['sprint', 'run'], jump: ['jump', 'fall'], swing: ['hang'], fly: ['flip', 'jump', 'fall'],
+  set: ['set', 'idle'], sprint: ['sprint', 'run'], boxjump: ['jump', 'fall'], stick: ['idle', 'land'], jump: ['jump', 'fall'], swing: ['hang'], fly: ['flip', 'jump', 'fall'],
   land: ['land', 'idle'], run2: ['run', 'sprint'], hurdle: ['hurdle', 'jump', 'fall'], run3: ['run', 'sprint'], finish: ['victory', 'idle'], launch: ['jump', 'fall'],
 };
 /* how a clip's time is driven: by the gait cycle (scrub-exact), by the phase's progress, or by the clock */

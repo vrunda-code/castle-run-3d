@@ -6,7 +6,7 @@
    across every phase boundary (no velocity jumps). Vertical motion and body orientation come from the
    phase: ground running, ballistic arcs, a pendulum on the rope, the flip off the rope, the sweeper jump.
 
-   The course, in order: sprint -> leap for the rope -> swing over the pool -> let go into a forward flip-roll
+   The course, in order: short sprint -> box jump (land on the FitPanda box and hold there) -> leap off the box for the rope -> swing over the pool -> let go into a forward flip-roll
    -> land and run -> jump the sweeper (a padded arm swinging across the lane) -> run home to the finish
    -> celebrate, then launch straight up out of frame (the FitPanda badge falls back down in its place). */
 import * as THREE from 'three';
@@ -18,7 +18,11 @@ const R = ROPE_LEN + HANG;
 export const TH_CATCH = -10 * (Math.PI / 180);
 export const TH_RELEASE = 38 * (Math.PI / 180);
 
-export const TAKEOFF_X = 31.5;                                 // last stride before the leap for the rope
+export const START_X = 12;                                     // starting line: a short run-up to the box
+/* the FitPanda box: the athlete jumps up onto it, stops and stands tall, then leaps from it for the rope */
+export const BOX = { x0: 29.2, w: 1.8, h: 1.1, d: 1.4 };
+export const BOX_STAND = BOX.x0 + BOX.w / 2;                   // where the feet stop on top of the box
+const BOX_TAKEOFF = 27.3;                                      // last stride before jumping up onto it
 export const POOL = { x0: 36.8, x1: 46.5, y: -0.35 };
 export const LAND_X = 48.2;                                    // touch-down after the flip
 /* the sweeper: a padded arm on a motor post behind the lane, swinging across it at hip height */
@@ -34,7 +38,7 @@ const yR = PIVOT.y - R * Math.cos(TH_RELEASE);
 
 /* phases, in scroll progress */
 export const PH = {
-  set: [0, 0.04], sprint: [0.04, 0.24], jump: [0.24, 0.27], swing: [0.27, 0.37], fly: [0.37, 0.46],
+  set: [0, 0.045], sprint: [0.045, 0.13], boxjump: [0.13, 0.16], stick: [0.16, 0.27], jump: [0.27, 0.3], swing: [0.3, 0.38], fly: [0.38, 0.46],
   land: [0.46, 0.49], run2: [0.49, 0.6], hurdle: [0.6, 0.66], run3: [0.66, 0.8], finish: [0.8, 0.88], launch: [0.88, 1.0001],
 } as const;
 export type Phase = keyof typeof PH;
@@ -42,7 +46,7 @@ export type Phase = keyof typeof PH;
 
 /* x keyframes [u, x] -> monotone cubic (Fritsch-Carlson), C1 continuous */
 const KX: [number, number][] = [
-  [0, 0], [0.04, 0], [0.24, TAKEOFF_X], [0.27, xC], [0.37, xR], [0.46, LAND_X], [0.49, 49.6], [0.6, HURDLE.x0],
+  [0, START_X], [0.045, START_X], [0.13, BOX_TAKEOFF], [0.16, BOX_STAND], [0.27, BOX_STAND], [0.3, xC], [0.38, xR], [0.46, LAND_X], [0.49, 49.6], [0.6, HURDLE.x0],
   [0.66, HURDLE.x1], [0.8, FINISH_X - 1], [0.88, FINISH_X], [1, FINISH_X],
 ];
 const mono = (() => {
@@ -93,7 +97,9 @@ export function sample(u: number, out?: Frame): Frame {
   f.gait = (x / STRIDE) * Math.PI * 2;
   let y = 0;
   switch (phase) {
-    case 'jump': { const s = (x - TAKEOFF_X) / (xC - TAKEOFF_X); y = qb(0, 2.8, yC, s); break; }
+    case 'boxjump': { const s = (x - BOX_TAKEOFF) / (BOX_STAND - BOX_TAKEOFF); y = qb(0, 2.6, BOX.h, s); break; } // clears the edge by ~0.5 m
+    case 'stick': y = BOX.h; break; /* stopped on top of the box while its card is up */
+    case 'jump': { const s = (x - BOX_STAND) / (xC - BOX_STAND); y = qb(BOX.h, 3.3, yC, s); break; }
     case 'swing': {
       const th = Math.asin(THREE.MathUtils.clamp((x - PIVOT.x) / R, -1, 1));
       f.th = th; f.tilt = th; y = PIVOT.y - R * Math.cos(th);

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { useTexture, MeshReflectorMaterial } from '@react-three/drei';
 import { RigidBody, CuboidCollider } from '@react-three/rapier';
 import { useFrame } from '@react-three/fiber';
-import { POOL, SWEEP, FINISH_X, PIVOT, sweepAngle } from '@/lib/course';
+import { POOL, SWEEP, FINISH_X, PIVOT, sweepAngle, START_X, BOX } from '@/lib/course';
 import { S } from '@/lib/store';
 import { trackSet, grassSet, woodSet, vinylSet, concreteSet, waterNormal } from '@/lib/textures';
 
@@ -176,13 +176,15 @@ function Stadium() {
           {[-3, -1.8, -0.6, 0.6, 1.8, 3].map(z => <mesh key={z} rotation={[-Math.PI / 2, 0, 0]} position={[(a + b) / 2, 0.008, z]} material={line}><planeGeometry args={[b - a, 0.05]} /></mesh>)}
         </group>
       ))}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0.3, 0.009, 0]} material={line}><planeGeometry args={[0.08, 6]} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[START_X + 0.3, 0.009, 0]} material={line}><planeGeometry args={[0.08, 6]} /></mesh>
       {/* starting blocks */}
-      <group position={[-0.55, 0, 0]}>
+      <group position={[START_X - 0.55, 0, 0]}>
         <mesh position={[0, 0.03, 0]} material={blocks} castShadow><boxGeometry args={[0.7, 0.04, 0.16]} /></mesh>
         {[[-0.2, 0.12], [0.18, -0.12]].map(([x, z]) => <mesh key={x} position={[x, 0.1, z]} rotation={[0, 0, 0.8]} castShadow><boxGeometry args={[0.04, 0.16, 0.13]} /><meshStandardMaterial color="#d36f33" roughness={0.5} /></mesh>)}
       </group>
-      <FitPandaBox x={-3.6} />
+      <FitPandaBox x={START_X - 3.6} />
+      {/* the box jump: first obstacle, right under the rope gantry */}
+      <FitPandaBox x={BOX.x0} w={BOX.w} h={BOX.h} d={BOX.d} />
       <Stands />
     </group>
   );

@@ -37,7 +37,17 @@ export function poseFor(f: Frame, time: number): Pose {
   switch (phase) {
     case 'set': return SET;
     case 'sprint': { const a = sm(0, 0.18, t); return mixP(SET, sprint(gait, 1.12, 18 - 4 * sm(0.3, 1, t)), a); }
-    case 'jump': return mixP(TAKEOFF, REACH, sm(0.35, 0.8, t));
+    case 'boxjump': {
+      if (t < 0.3) return mixP(sprint(gait, 1.0, 14), TAKEOFF, sm(0, 0.3, t));
+      if (t < 0.7) return mixP(TAKEOFF, TUCK, sm(0.3, 0.55, t));
+      return mixP(TUCK, CROUCH, sm(0.7, 1, t));
+    }
+    case 'stick': {
+      /* stick the landing, stand tall on the box, then sink again to load the leap for the rope */
+      if (t < 0.25) return mixP(CROUCH, STAND, sm(0, 0.25, t));
+      return mixP(STAND, CROUCH, sm(0.82, 1, t));
+    }
+    case 'jump': return t < 0.2 ? mixP(CROUCH, TAKEOFF, sm(0, 0.2, t)) : mixP(TAKEOFF, REACH, sm(0.35, 0.8, t));
     case 'swing': { const legs = Math.sin(f.th * 2.2) * 14; return { ...HANGP, hipL: HANGP.hipL + 14 + legs, hipR: HANGP.hipR + 10 + legs }; }
     case 'fly': {
       /* open from the hang, roll into a ball for the flip, open up again to spot the landing */
