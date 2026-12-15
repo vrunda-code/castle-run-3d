@@ -1,15 +1,14 @@
 'use client';
-/* Three venues, one per stage of the run, so each game reads as its own event rather than one long track:
-   0 the stadium (track, infield, stands) for the sprint; 1 the aqua deck (tiled deck, pool, gantry, rope) for the
-   rope swing and the roll; 2 the sweeper arena (foam mat floor, the sweeper, padded walls, finish arch).
-   Only the current venue is shown; the swap happens under the wipe at VENUE_CUTS. Real geometry, PBR materials,
+/* One connected arena: the running track and grass infield carry the whole run, from the starting blocks past the
+   timber gantry and the pool, across the round foam pad where the sweeper turns, to the finish arch. Each game gets
+   its own camera angle (SHOT_CUTS), but it is all one course. Real geometry, PBR materials,
    and Rapier colliders for everything the athlete or the props touch. */
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useTexture, MeshReflectorMaterial } from '@react-three/drei';
 import { RigidBody, CuboidCollider } from '@react-three/rapier';
 import { useFrame } from '@react-three/fiber';
-import { POOL, SWEEP, FINISH_X, PIVOT, sweepAngle, venueOf } from '@/lib/course';
+import { POOL, SWEEP, FINISH_X, PIVOT, sweepAngle } from '@/lib/course';
 import { S } from '@/lib/store';
 import { trackSet, grassSet, woodSet, vinylSet, concreteSet, waterNormal } from '@/lib/textures';
 
@@ -157,23 +156,27 @@ function Stands() {
   );
 }
 
-/* Shows its children only while the scroll is in this venue (or during the loader's warm-up) */
-export function Venue({ id, children }: { id: number; children: React.ReactNode }) {
-  const g = useRef<THREE.Group>(null!);
-  useFrame(() => { g.current.visible = S.showAll || venueOf(S.u) === id; }, -1);
-  return <group ref={g}>{children}</group>;
-}
-
 function Stadium() {
   const track = useMemo(() => new THREE.MeshStandardMaterial({ ...trackSet([LEN / 4, 6 / 4]), roughness: 0.85 }), []);
-  const grass = useMemo(() => new THREE.MeshStandardMaterial({ ...grassSet([64, 32]) }), []);
+  const grass = useMemo(() => new THREE.MeshStandardMaterial({ ...grassSet([0.16, 0.16]) }), []);
+  /* infield with a cut-out where the pool basin is (shape uv = metres, so the texture tiles every ~6 m) */
+  const grassGeo = useMemo(() => {
+    const sh = new THREE.Shape(); sh.moveTo(-160, -100); sh.lineTo(240, -100); sh.lineTo(240, 100); sh.lineTo(-160, 100); sh.closePath();
+    const hole = new THREE.Path(); hole.moveTo(POOL.x0 - 0.2, -3.1); hole.lineTo(POOL.x0 - 0.2, 3.1); hole.lineTo(POOL.x1 + 0.2, 3.1); hole.lineTo(POOL.x1 + 0.2, -3.1); hole.closePath();
+    sh.holes.push(hole); return new THREE.ShapeGeometry(sh);
+  }, []);
   const line = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f3f1ea', roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -1 }), []);
   const blocks = useMemo(() => new THREE.MeshStandardMaterial({ color: '#c9ccd4', metalness: 0.85, roughness: 0.3 }), []);
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[40, -0.01, 0]} receiveShadow material={grass}><planeGeometry args={[400, 200]} /></mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[X0 + LEN / 2, 0.005, 0]} receiveShadow material={track}><planeGeometry args={[LEN, 6]} /></mesh>
-      {[-3, -1.8, -0.6, 0.6, 1.8, 3].map(z => <mesh key={z} rotation={[-Math.PI / 2, 0, 0]} position={[X0 + LEN / 2, 0.008, z]} material={line}><planeGeometry args={[LEN, 0.05]} /></mesh>)}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow material={grass} geometry={grassGeo} />
+      {/* track, split around the pool */}
+      {[[X0, POOL.x0 - 0.2], [POOL.x1 + 0.2, X0 + LEN]].map(([a, b]) => (
+        <group key={a}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[(a + b) / 2, 0.005, 0]} receiveShadow material={track}><planeGeometry args={[b - a, 6]} /></mesh>
+          {[-3, -1.8, -0.6, 0.6, 1.8, 3].map(z => <mesh key={z} rotation={[-Math.PI / 2, 0, 0]} position={[(a + b) / 2, 0.008, z]} material={line}><planeGeometry args={[b - a, 0.05]} /></mesh>)}
+        </group>
+      ))}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0.3, 0.009, 0]} material={line}><planeGeometry args={[0.08, 6]} /></mesh>
       {/* starting blocks */}
       <group position={[-0.55, 0, 0]}>
@@ -186,78 +189,23 @@ function Stadium() {
   );
 }
 
-/* the aqua deck: pale tiled deck with the pool cut out, a white back wall with the lockup, and a line of pennants */
-function AquaDeck() {
-  const lockup = useTexture('/brand/lockup.png');
-  const deck = useMemo(() => new THREE.MeshStandardMaterial({ ...concreteSet([120, 60]), color: '#e6eef2', roughness: 0.55 }), []);
-  const wall = useMemo(() => new THREE.MeshPhysicalMaterial({ color: '#f2f1ea', roughness: 0.6, clearcoat: 0.2 }), []);
-  const stripe = useMemo(() => new THREE.MeshStandardMaterial({ color: '#3852a4', roughness: 0.5 }), []);
-  const geo = useMemo(() => {
-    const sh = new THREE.Shape(); sh.moveTo(-160, -100); sh.lineTo(240, -100); sh.lineTo(240, 100); sh.lineTo(-160, 100); sh.closePath();
-    const hole = new THREE.Path(); hole.moveTo(POOL.x0 - 0.2, -3.1); hole.lineTo(POOL.x0 - 0.2, 3.1); hole.lineTo(POOL.x1 + 0.2, 3.1); hole.lineTo(POOL.x1 + 0.2, -3.1); hole.closePath();
-    sh.holes.push(hole); const g = new THREE.ShapeGeometry(sh);
-    /* shape uvs are in metres: scale so the tile texture repeats about every 3 m */
-    const uv = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 400, uv.getY(i) / 200);
-    return g;
-  }, []);
-  const ar = lockup.image ? (lockup.image as HTMLImageElement).height / (lockup.image as HTMLImageElement).width : 0.25;
-  const flags = ['#d36f33', '#3852a4', '#ecc02a', '#f2f1ea'];
+/* the sweeper's round pad: a disc of blue foam mats laid over the track and infield where the arm turns, with an
+   orange ring painted at the edge of its reach; the lane carries on across it as a white strip */
+function SweeperPad() {
+  const mat = useMemo(() => new THREE.MeshPhysicalMaterial({ ...vinylSet([8, 8], [44, 62, 132]), roughness: 0.6, clearcoat: 0.15, polygonOffset: true, polygonOffsetFactor: -2 }), []);
+  const lane = useMemo(() => new THREE.MeshPhysicalMaterial({ ...vinylSet([10, 1], [236, 234, 224]), roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -3 }), []);
+  const reach = SWEEP.len + 0.42, r = reach + 0.6;
+  /* the lane strip, clipped to the disc: the chord where z = 0 crosses it */
+  const half = Math.sqrt(r * r - SWEEP.post * SWEEP.post);
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow material={deck} geometry={geo} />
-      {/* lane markers across the deck, leading to the pool */}
-      {[-1.2, 1.2].map(z => <mesh key={z} rotation={[-Math.PI / 2, 0, 0]} position={[(POOL.x0 + 18) / 2, 0.004, z]}><planeGeometry args={[POOL.x0 - 18, 0.12]} /><meshStandardMaterial color="#3852a4" roughness={0.6} /></mesh>)}
-      <group position={[38, 0, -11]}>
-        <mesh position={[0, 1.4, 0]} castShadow receiveShadow material={wall}><boxGeometry args={[70, 2.8, 0.4]} /></mesh>
-        <mesh position={[0, 0.25, 0.21]} material={stripe}><planeGeometry args={[70, 0.5]} /></mesh>
-        {[-24, -8, 8, 24].map(x => <mesh key={x} position={[x, 1.6, 0.21]}><planeGeometry args={[4.4, 4.4 * ar]} /><meshStandardMaterial map={lockup} transparent roughness={0.5} /></mesh>)}
-        {/* pennant line along the top of the wall */}
-        {Array.from({ length: 46 }, (_, i) => (
-          <mesh key={i} position={[-34 + i * 1.5, 3.25 - 0.12 * Math.sin((i % 6) / 6 * Math.PI), 0.3]} rotation={[0, 0, Math.PI]}>
-            <circleGeometry args={[0.32, 3]} /><meshStandardMaterial color={flags[i % 4]} roughness={0.7} side={THREE.DoubleSide} />
-          </mesh>
-        ))}
-        {[-35, 35].map(x => <mesh key={x} position={[x, 2.0, 0.3]} castShadow><cylinderGeometry args={[0.06, 0.06, 4, 10]} /><meshStandardMaterial color="#8c929e" metalness={0.9} roughness={0.3} /></mesh>)}
-      </group>
-      <Gantry />
-      <Pool />
-    </group>
-  );
-}
-
-/* the sweeper arena: blue foam mats with seams, an orange ring marking the arm's reach, a run-out lane to the finish,
-   padded inflatable walls behind and FitPanda banner flags */
-function SweeperArena() {
-  const lockup = useTexture('/brand/lockup.png');
-  const mat = useMemo(() => new THREE.MeshPhysicalMaterial({ ...vinylSet([80, 40], [44, 62, 132]), roughness: 0.6, clearcoat: 0.15 }), []);
-  const lane = useMemo(() => new THREE.MeshPhysicalMaterial({ ...vinylSet([40, 1], [236, 234, 224]), roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -1 }), []);
-  const orange = useMemo(() => new THREE.MeshPhysicalMaterial({ ...vinylSet([2, 1], [211, 111, 51]), roughness: 0.5, clearcoat: 0.3 }), []);
-  const white = useMemo(() => new THREE.MeshPhysicalMaterial({ ...vinylSet([2, 1], [240, 238, 230]), roughness: 0.55, clearcoat: 0.25 }), []);
-  const ar = lockup.image ? (lockup.image as HTMLImageElement).height / (lockup.image as HTMLImageElement).width : 0.25;
-  const reach = SWEEP.len + 0.42;
-  return (
-    <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[60, -0.01, 0]} receiveShadow material={mat}><planeGeometry args={[400, 200]} /></mesh>
-      {/* run-in and run-out lane */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[64, 0.004, 0]} receiveShadow material={lane}><planeGeometry args={[40, 2.2]} /></mesh>
-      {/* the arm's reach, painted on the mats */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[SWEEP.x, 0.006, SWEEP.post]}><ringGeometry args={[reach + 0.2, reach + 0.55, 96]} /><meshStandardMaterial color="#d36f33" roughness={0.6} polygonOffset polygonOffsetFactor={-2} /></mesh>
-      {/* padded inflatable wall behind the arena */}
-      {Array.from({ length: 12 }, (_, i) => (
-        <mesh key={i} position={[38 + i * 4, 0.75, -14.5]} rotation={[0, 0, Math.PI / 2]} castShadow receiveShadow material={i % 2 ? orange : white}>
-          <capsuleGeometry args={[0.75, 2.4, 8, 20]} />
-        </mesh>
-      ))}
-      {/* banner flags */}
-      {[44, 56, 68, 80].map(x => (
-        <group key={x} position={[x, 0, -12.6]}>
-          <mesh position={[0, 2.6, 0]} castShadow><cylinderGeometry args={[0.05, 0.05, 5.2, 10]} /><meshStandardMaterial color="#8c929e" metalness={0.9} roughness={0.3} /></mesh>
-          <mesh position={[0.95, 4.3, 0]}><planeGeometry args={[1.8, 1.4]} /><meshStandardMaterial color="#3852a4" roughness={0.6} side={THREE.DoubleSide} /></mesh>
-          <mesh position={[0.95, 4.3, 0.01]}><planeGeometry args={[1.6, 1.6 * ar]} /><meshStandardMaterial map={lockup} transparent roughness={0.5} /></mesh>
-        </group>
-      ))}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[SWEEP.x, 0.012, SWEEP.post]} receiveShadow material={mat}><circleGeometry args={[r, 96]} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[SWEEP.x, 0.016, 0]} receiveShadow material={lane}><planeGeometry args={[half * 2, 2.2]} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[SWEEP.x, 0.02, SWEEP.post]}>
+        <ringGeometry args={[reach + 0.15, reach + 0.5, 128]} />
+        <meshStandardMaterial color="#d36f33" roughness={0.6} polygonOffset polygonOffsetFactor={-4} />
+      </mesh>
       <Sweeper />
-      <FinishArch />
     </group>
   );
 }
@@ -265,14 +213,16 @@ function SweeperArena() {
 export default function World() {
   return (
     <group>
-      {/* ground physics, minus the pool basin (shared by every venue; it is invisible) */}
+      {/* ground physics, minus the pool basin */}
       <RigidBody type="fixed" colliders={false}>
         <CuboidCollider args={[(POOL.x0 - X0) / 2, 0.5, 40]} position={[(POOL.x0 + X0) / 2, -0.5, 0]} />
         <CuboidCollider args={[(X0 + LEN - POOL.x1) / 2, 0.5, 40]} position={[(X0 + LEN + POOL.x1) / 2, -0.5, 0]} />
       </RigidBody>
-      <Venue id={0}><Stadium /></Venue>
-      <Venue id={1}><AquaDeck /></Venue>
-      <Venue id={2}><SweeperArena /></Venue>
+      <Stadium />
+      <Gantry />
+      <Pool />
+      <SweeperPad />
+      <FinishArch />
     </group>
   );
 }

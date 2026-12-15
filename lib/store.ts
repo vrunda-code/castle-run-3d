@@ -10,5 +10,4 @@ export const S = {
   u: 0, // course progress 0..1, scrubbed by ScrollTrigger
   rig: { ox: -7, oy: 2.6, oz: 10, lx: 3, ly: 1.1, fov: 38 } as CameraRig,
   reduced: false,
-  showAll: false, // the loader's warm-up shows every venue at once so all their shaders compile up front
 };

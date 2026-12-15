@@ -7,13 +7,12 @@ import dynamic from 'next/dynamic';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { S, type CameraRig } from '@/lib/store';
-import { VENUE_CUTS } from '@/lib/course';
 import Loader from './Loader';
 
 const Scene = dynamic(() => import('./Scene'), { ssr: false });
 
-/* Camera shots, one list of keyframes per shot. Within a shot the framing eases between keyframes; between shots it
-   cuts (SHOT_CUTS): the first two cuts are hidden under the venue wipe, the release cut hands the rope swing to the roll. */
+/* Camera shots, one list of keyframes per shot (one shot per game). Within a shot the framing eases between keyframes;
+   between shots it cuts straight to the next game's angle (SHOT_CUTS in lib/course.ts). */
 type Key = [number, Partial<CameraRig>];
 const SHOTS: Key[][] = [
   [ // 01 stadium: the sprint
@@ -40,9 +39,6 @@ const SHOTS: Key[][] = [
     [1, { ox: 5.2, oy: 1.5, oz: 7.6, lx: -0.4, ly: 1.9, fov: 38 }],
   ],
 ];
-/* the branded wipe that covers each venue change: fully closed exactly at the cut */
-const WIPES = [{ at: VENUE_CUTS[0], n: '02', h: 'Rope Swing' }, { at: VENUE_CUTS[1], n: '04', h: 'The Sweeper' }];
-const WIPE_IN = 0.011, WIPE_OUT = 0.013;
 
 const CARDS = [
   { a: 0.05, b: 0.188, k: '01 · Sprint', h: 'Flat out from the blocks', p: 'Thirty metres of drive phase. Low, fast, every stride pushing the track behind.' },
@@ -54,7 +50,6 @@ const GAMES = [[0, 'Start'], [0.04, 'Sprint'], [0.24, 'Rope Swing'], [0.37, 'The
 
 export default function Experience() {
   const scroller = useRef<HTMLDivElement>(null), hero = useRef<HTMLDivElement>(null), fin = useRef<HTMLDivElement>(null);
-  const wipes = useRef<(HTMLDivElement | null)[]>([]);
   const cards = useRef<(HTMLElement | null)[]>([]), bar = useRef<HTMLDivElement>(null), label = useRef<HTMLSpanElement>(null);
   const [, setMode] = useState<'rigged' | 'placeholder' | null>(null);
   const onMode = useCallback((m: 'rigged' | 'placeholder') => setMode(m), []);
@@ -81,13 +76,6 @@ export default function Experience() {
         if (shot[0][0] > 0) tl.set(S.rig, shot[0][1], shot[0][0]); /* the cut */
         for (let i = 1; i < shot.length; i++) tl.to(S.rig, { ...shot[i][1], duration: shot[i][0] - shot[i - 1][0], ease: 'power2.inOut' }, shot[i - 1][0]);
       }
-      /* GSAP owns the wipe's transform entirely (a CSS transform would be read back as a pixel offset) */
-      gsap.set(wipes.current.filter(Boolean), { xPercent: -101, visibility: 'visible' });
-      WIPES.forEach((w, i) => {
-        const el = wipes.current[i]; if (!el) return;
-        tl.fromTo(el, { xPercent: -101 }, { xPercent: 0, duration: WIPE_IN, ease: 'power2.in' }, w.at - WIPE_IN);
-        tl.to(el, { xPercent: 101, duration: WIPE_OUT, ease: 'power2.out' }, w.at);
-      });
       tl.to(hero.current, { autoAlpha: 0, y: -30, duration: 0.025, ease: 'power2.out' }, 0.005);
       CARDS.forEach((c, i) => {
         const el = cards.current[i]; if (!el) return;
@@ -117,12 +105,6 @@ export default function Experience() {
         <article key={c.k} className="card" ref={el => { cards.current[i] = el; }}>
           <b>{c.k}</b><h2>{c.h}</h2><p>{c.p}</p>
         </article>
-      ))}
-      {WIPES.map((w, i) => (
-        <div key={w.n} className="wipe" aria-hidden="true" ref={el => { wipes.current[i] = el; }}>
-          <img src="/brand/runner.png" alt="" width={700} height={440} />
-          <div><b>Game {w.n}</b><h2>{w.h}</h2></div>
-        </div>
       ))}
       <div className="fin" ref={fin}>
         <h2>Got a game? Let&apos;s back it.</h2>

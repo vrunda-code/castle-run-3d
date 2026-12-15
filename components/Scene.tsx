@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment, Lightformer, AdaptiveDpr } from '@react-three/drei';
 import { Physics } from '@react-three/rapier';
-import World, { Venue } from './World';
+import World from './World';
 import Rope from './Rope';
 import Athlete from './Athlete';
 import Backdrop, { HAZE } from './Backdrop';
@@ -68,8 +68,6 @@ function Warmup() {
     const go = async () => {
       if (started || !boot.isDone('character') || !boot.isDone('sky')) return;
       started = true; boot.set('warmup', 0.15);
-      S.showAll = true; /* hidden venues are skipped by compile, so show them all for the warm-up */
-      for (let i = 0; i < 2; i++) await new Promise(r => requestAnimationFrame(r)); /* let every Venue apply it */
       try { await gl.compileAsync(scene, camera); } catch (e) { console.warn('shader warm-up failed', e); }
       if (!live) return;
       scene.traverse(o => { const m = (o as THREE.Mesh).material; if (!m) return;
@@ -82,7 +80,7 @@ function Warmup() {
   useFrame(() => {
     if (frames.current < 0 || boot.get().ready) return;
     frames.current++; boot.set('warmup', 0.7 + frames.current * 0.08);
-    if (frames.current >= 4) { S.showAll = false; boot.ready(); }
+    if (frames.current >= 4) boot.ready();
   });
   return null;
 }
@@ -111,7 +109,7 @@ export default function Scene({ onMode }: { onMode?: (m: 'rigged' | 'placeholder
       <Suspense fallback={null}>
         <Physics gravity={[0, -9.81, 0]} timeStep={1 / 60}>
           <World />
-          <Venue id={1}><Rope frame={frame} /></Venue>
+          <Rope frame={frame} />
           <Athlete frame={frame} onMode={onMode} />
         </Physics>
       </Suspense>

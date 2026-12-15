@@ -28,11 +28,6 @@ h1,h2{font-family:var(--f-display),Impact,sans-serif;font-weight:400;line-height
 .badge{position:fixed;left:16px;bottom:14px;z-index:6;font-size:12px;padding:6px 12px;border-radius:8px;background:rgba(211,111,51,.9);color:#fff}
 .badge code{font-size:11px}
 @media (max-width:800px){.card{left:12px;right:12px;width:auto;top:auto;bottom:22px}.hud .live{display:none}}
-/* venue wipe: a full-screen brand panel that sweeps across while the next game's venue swaps in underneath */
-.wipe{position:fixed;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;gap:28px;background:linear-gradient(100deg,var(--ink) 0%,#1b2a6b 70%,var(--orange) 70.2%,var(--orange) 74%,var(--ink) 74.2%);visibility:hidden;pointer-events:none}
-.wipe img{width:min(180px,28vw);height:auto}
-.wipe b{display:block;color:var(--orange);font-size:14px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:4px}
-.wipe h2{font-size:clamp(44px,7vw,96px)}
 /* boot loader: covers the page until the scene has loaded and drawn its first frames */
 html.is-loading,html.is-loading body{overflow:hidden}
 .loader{position:fixed;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;background:var(--ink);transition:opacity 600ms var(--ease-out),visibility 0s 600ms}
