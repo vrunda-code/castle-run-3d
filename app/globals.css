@@ -1,0 +1,42 @@
+:root{--blue:#3852a4;--cream:#ebeadf;--orange:#d36f33;--ink:#0c1028;--glass:rgba(10,14,38,.55);--ease-out:cubic-bezier(0.23,1,0.32,1)}
+*{box-sizing:border-box}
+html,body{margin:0;background:#0c1028;color:var(--cream);font:16px/1.55 var(--f-body),system-ui,sans-serif}
+h1,h2{font-family:var(--f-display),Impact,sans-serif;font-weight:400;line-height:1.02;margin:0;text-transform:uppercase;letter-spacing:.01em}
+.stage{position:fixed;inset:0;z-index:0}
+.scroller{position:relative;height:1500vh;z-index:1;pointer-events:none}
+.nav{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:16px max(3vw,16px);background:linear-gradient(rgba(8,10,28,.55),transparent)}
+.nav img{height:30px;width:auto}
+.hud{display:flex;align-items:center;gap:12px;font:600 12.5px var(--f-body);letter-spacing:.06em;text-transform:uppercase;padding:8px 14px;border-radius:999px;background:var(--glass);backdrop-filter:blur(10px);box-shadow:inset 0 0 0 1px rgba(235,234,223,.14)}
+.hud .live{display:flex;align-items:center;gap:6px;color:#ff7a6b;font-weight:700}
+.hud .live i{width:8px;height:8px;border-radius:50%;background:#ff4d3d}
+.prog{position:fixed;left:0;right:0;bottom:0;height:3px;z-index:5;background:rgba(235,234,223,.12)}
+.prog div{height:100%;background:var(--orange);transform-origin:0 50%;transform:scaleX(0)}
+.hero{position:fixed;left:max(5vw,20px);bottom:16vh;z-index:3;max-width:560px;text-shadow:0 2px 24px rgba(0,0,0,.35)}
+.hero h1{font-size:clamp(56px,9vw,132px)}
+.hero .kicker{font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#ffbf93;margin:0 0 8px}
+.hero p{font-size:19px;margin:12px 0 0}
+.card{position:fixed;right:max(4vw,16px);top:30vh;z-index:3;width:min(360px,86vw);padding:20px 22px;border-radius:18px;background:var(--glass);backdrop-filter:blur(14px) saturate(1.2);box-shadow:0 24px 60px rgba(0,0,0,.35),inset 0 0 0 1px rgba(235,234,223,.14);visibility:hidden;opacity:0}
+.card b{display:block;color:var(--orange);font-size:13px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px}
+.card h2{font-size:clamp(30px,3vw,42px);margin-bottom:8px}
+.card p{margin:0;color:rgba(235,234,223,.86);font-size:15px}
+.fin{position:fixed;left:0;right:0;margin:0 auto;top:9vh;z-index:3;text-align:center;width:min(640px,90vw);visibility:hidden;opacity:0;text-shadow:0 2px 30px rgba(0,0,0,.4)}
+.fin h2{font-size:clamp(40px,6vw,84px)}
+.fin p{margin:12px auto 22px;max-width:46ch}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;border-radius:999px;background:var(--orange);color:#fff;font-weight:700;text-decoration:none;transition:transform 160ms var(--ease-out),background-color 200ms var(--ease-out);pointer-events:auto}
+.btn:active{transform:scale(.97)}
+@media (hover:hover) and (pointer:fine){.btn:hover{background:#e07c3e;transform:translateY(-2px)}}
+.badge{position:fixed;left:16px;bottom:14px;z-index:6;font-size:12px;padding:6px 12px;border-radius:8px;background:rgba(211,111,51,.9);color:#fff}
+.badge code{font-size:11px}
+@media (max-width:800px){.card{left:12px;right:12px;width:auto;top:auto;bottom:22px}.hud .live{display:none}}
+/* boot loader: covers the page until the scene has loaded and drawn its first frames */
+html.is-loading,html.is-loading body{overflow:hidden}
+.loader{position:fixed;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;background:var(--ink);transition:opacity 600ms var(--ease-out),visibility 0s 600ms}
+.loader.done{opacity:0;visibility:hidden;pointer-events:none}
+.loader-in{width:min(520px,82vw)}
+.loader-runner{margin-right:96px;transition:transform 250ms linear}
+.loader-runner img{display:block;width:96px;height:auto}
+.loader-track{height:6px;margin-top:10px;border-radius:6px;background:rgba(235,234,223,.18);overflow:hidden}
+.loader-fill{height:100%;border-radius:inherit;background:var(--orange);transform:scaleX(0);transform-origin:0 50%;transition:transform 250ms linear}
+.loader-text{display:flex;justify-content:space-between;align-items:baseline;margin-top:16px;font-weight:600}
+.loader-text b{font:400 40px/1 var(--f-display),Impact,sans-serif;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){.loader,.loader-runner,.loader-fill{transition:none}}
