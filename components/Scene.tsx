@@ -11,33 +11,21 @@ import Rope from './Rope';
 import Athlete from './Athlete';
 import Backdrop, { HAZE } from './Backdrop';
 import { S } from '@/lib/store';
-import { sample, duskAt, type Frame } from '@/lib/course';
+import { sample, type Frame } from '@/lib/course';
 import { boot } from '@/lib/loading';
 
-/* midday sun high and white; sunset sun low (long shadows) and orange */
-const SUN_DAY = new THREE.Vector3(70, 42, 55).normalize(), SUN_SET = new THREE.Vector3(70, 11, 55).normalize();
-const C = (h: string) => new THREE.Color(h);
-const SUNSET = {
-  sun: [C('#fff1dc'), C('#ff7b3a')], sunI: [3.1, 2.0],
-  sky: [C('#d6e6ff'), C('#b183c9')], ground: [C('#556b3a'), C('#4a3046')], hemiI: [0.55, 0.5],
-  haze: [C('#3a64d8'), C('#c0627a')], env: [1, 0.6],
-};
+const SUN = new THREE.Vector3(70, 42, 55).normalize();
 
 function Course({ frame }: { frame: React.RefObject<Frame> }) {
-  useFrame(() => { frame.current = sample(S.u, frame.current); S.dusk = duskAt(S.u); }, -2);
+  useFrame(() => { frame.current = sample(S.u, frame.current); }, -2);
   return null;
 }
 
 function Sun({ frame }: { frame: React.RefObject<Frame> }) {
   const light = useRef<THREE.DirectionalLight>(null!);
-  const dir = useMemo(() => new THREE.Vector3(), []);
   useFrame(() => {
     const f = frame.current; if (!f) return;
-    const d = S.dusk;
-    light.current.color.lerpColors(SUNSET.sun[0], SUNSET.sun[1], d);
-    light.current.intensity = THREE.MathUtils.lerp(SUNSET.sunI[0], SUNSET.sunI[1], d);
-    dir.lerpVectors(SUN_DAY, SUN_SET, d).normalize();
-    light.current.position.copy(f.root).addScaledVector(dir, 40);
+    light.current.position.copy(f.root).addScaledVector(SUN, 40);
     light.current.target.position.copy(f.root);
     light.current.target.updateMatrixWorld();
   });
@@ -96,22 +84,6 @@ function Warmup() {
   return null;
 }
 
-/* the rest of the sunset grade: sky light, distance haze (fog + clear colour) and the environment reflections */
-function Sunset() {
-  const scene = useThree(s => s.scene);
-  const hemi = useRef<THREE.HemisphereLight>(null!);
-  const last = useRef(-1);
-  useFrame(() => {
-    const d = S.dusk; if (Math.abs(d - last.current) < 0.0005) return; last.current = d;
-    hemi.current.color.lerpColors(SUNSET.sky[0], SUNSET.sky[1], d);
-    hemi.current.groundColor.lerpColors(SUNSET.ground[0], SUNSET.ground[1], d);
-    hemi.current.intensity = THREE.MathUtils.lerp(SUNSET.hemiI[0], SUNSET.hemiI[1], d);
-    if (scene.fog) (scene.fog as THREE.Fog).color.lerpColors(SUNSET.haze[0], SUNSET.haze[1], d);
-    scene.environmentIntensity = THREE.MathUtils.lerp(SUNSET.env[0], SUNSET.env[1], d);
-  });
-  return <hemisphereLight ref={hemi} args={['#d6e6ff', '#556b3a', 0.55]} />;
-}
-
 export default function Scene({ onMode }: { onMode?: (m: 'rigged' | 'placeholder') => void }) {
   const frame = useRef<Frame>(sample(0));
   return (
@@ -122,7 +94,7 @@ export default function Scene({ onMode }: { onMode?: (m: 'rigged' | 'placeholder
       <color attach="background" args={[HAZE]} />
       <fog attach="fog" args={[HAZE, 70, 300]} />
       <Suspense fallback={null}><Backdrop /></Suspense>
-      <Sunset />
+      <hemisphereLight args={['#d6e6ff', '#556b3a', 0.55]} />
       <Environment resolution={256} frames={1}>
         <Lightformer form="rect" intensity={2.2} color="#dfe9ff" scale={[60, 30, 1]} position={[0, 30, -20]} rotation={[Math.PI / 2.4, 0, 0]} />
         <Lightformer form="rect" intensity={1.4} color="#fff0db" scale={[30, 12, 1]} position={[40, 12, 40]} rotation={[0, -Math.PI / 4, 0]} />

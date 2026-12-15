@@ -40,16 +40,6 @@ export const PH = {
 export type Phase = keyof typeof PH;
 
 
-/* Time of day: the run starts at midday and the sun drops a step after each game is won (sprint, rope swing, roll,
-   sweeper), reaching sunset by the finish. 0 = midday, 1 = sunset. Each step eases in over DUSK_EASE of scroll. */
-const DUSK_STEPS: [number, number][] = [[0.24, 0.22], [0.37, 0.47], [0.49, 0.72], [0.66, 1]]; // [game ends at u, dusk after it]
-const DUSK_EASE = 0.05;
-export function duskAt(u: number) {
-  let d = 0;
-  for (const [at, to] of DUSK_STEPS) { const k = THREE.MathUtils.smoothstep(u, at, at + DUSK_EASE); d += (to - d) * k; if (k < 1) break; }
-  return d;
-}
-
 /* x keyframes [u, x] -> monotone cubic (Fritsch-Carlson), C1 continuous */
 const KX: [number, number][] = [
   [0, 0], [0.04, 0], [0.24, TAKEOFF_X], [0.27, xC], [0.37, xR], [0.46, LAND_X], [0.49, 49.6], [0.6, HURDLE.x0],
