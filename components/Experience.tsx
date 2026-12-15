@@ -40,14 +40,14 @@ type Card = {
 };
 const CARDS: Card[] = [
   { a: 0.05, b: 0.105, pos: 'tl', k: '01 · Sprint', h: 'Flat out from the blocks', p: 'A short, hard run-up. Low, fast, every stride pushing the track behind.' },
-  { a: 0.115, b: 0.19, pin: true, k: 'Game 02 / 05', tag: 'Power', h: 'Box Jump',
+  { a: 0.128, b: 0.195, pin: true, k: 'Game 02 / 05', tag: 'Power', h: 'Box Jump',
     p: 'Four hard strides, plant, and spring up onto the FitPanda box. Land it, and launch straight off it for the rope.',
     tags: ['Speed', 'Explosive legs', 'Timing'], stats: [['Strength', 0.4], ['Skill', 0.7], ['Cardio', 0.6]], foot: ['1.1 m', 'padded FitPanda box'] },
   { a: 0.222, b: 0.338, k: '03 · Rope Swing', h: 'Catch it in the air', p: 'Off the box, hands find the rope, and the swing carries the run out over the water.' },
   { a: 0.36, b: 0.455, pin: true, k: 'Game 04 / 05', tag: 'Agility', h: 'The Roll',
     p: 'Let go at the top of the swing, tuck tight, and turn one full forward roll in the air before the feet find the deck.',
     tags: ['Release timing', 'Air awareness', 'Core'], stats: [['Strength', 0.45], ['Skill', 0.9], ['Cardio', 0.35]], foot: ['360°', 'forward roll off the rope'] },
-  { a: 0.575, b: 0.68, k: '05 · The Sweeper', h: 'Jump the arm', p: 'A padded arm sweeps the lane at hip height. Time the jump, knees up, and it passes underneath.' },
+  { a: 0.585, b: 0.675, pin: true, k: '05 · The Sweeper', h: 'Jump the arm', p: 'A padded arm sweeps the lane at hip height. Time the jump, knees up, and it passes underneath.' },
 ];
 const GAMES = [[0, 'Start'], [0.045, 'Sprint'], [0.1, 'Box Jump'], [0.185, 'Rope Swing'], [0.35, 'The Roll'], [0.49, 'Run'], [0.58, 'The Sweeper'], [0.66, 'Home Straight'], [0.8, 'Finish']] as const;
 
