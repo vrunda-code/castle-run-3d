@@ -30,14 +30,25 @@ const CAM: [number, Partial<CameraRig>][] = [
 const CARDS = [
   { a: 0.05, b: 0.188, k: '01 · Sprint', h: 'Flat out from the blocks', p: 'Thirty metres of drive phase. Low, fast, every stride pushing the track behind.' },
   { a: 0.225, b: 0.36, k: '02 · Rope Swing', h: 'Catch it in the air', p: 'One last stride at the pool edge, hands find the rope, and the swing carries the run out over the water.' },
-  { a: 0.36, b: 0.48, k: '03 · The Roll', h: 'Let go. Tuck. Roll.', p: 'Release at the top of the swing, a full forward roll in the air, and feet down on the far side.' },
+  { a: 0.374, b: 0.48, k: '03 · The Roll', h: 'Let go. Tuck. Roll.', p: 'Release at the top of the swing, a full forward roll in the air, and feet down on the far side.' },
   { a: 0.545, b: 0.68, k: '04 · The Sweeper', h: 'Jump the arm', p: 'A padded arm sweeps the lane at hip height. Time the jump, knees up, and it passes underneath.' },
 ];
+/* The road reveal: after each game a stretch of asphalt sweeps across the screen, the next game painted on it like a
+   road marking, and the course carries on behind it. at = scroll point where the road fully covers the screen. */
+const ROADS = [
+  { at: 0.205, n: 'Game 02', h: 'Rope Swing' },
+  { at: 0.358, n: 'Game 03', h: 'The Roll', d: 0.022 }, /* short: clear again before the release into the flip */
+  { at: 0.51, n: 'Game 04', h: 'The Sweeper' },
+  { at: 0.695, n: 'Last leg', h: 'Home Straight' },
+];
+const ROAD_DUR = 0.032;
+
 const GAMES = [[0, 'Start'], [0.04, 'Sprint'], [0.24, 'Rope Swing'], [0.37, 'The Roll'], [0.49, 'Run'], [0.58, 'The Sweeper'], [0.66, 'Home Straight'], [0.8, 'Finish']] as const;
 
 export default function Experience() {
   const scroller = useRef<HTMLDivElement>(null), hero = useRef<HTMLDivElement>(null), fin = useRef<HTMLDivElement>(null);
   const badge = useRef<HTMLImageElement>(null), finText = useRef<HTMLDivElement>(null), veil = useRef<HTMLDivElement>(null);
+  const roads = useRef<(HTMLDivElement | null)[]>([]);
   const cards = useRef<(HTMLElement | null)[]>([]), bar = useRef<HTMLDivElement>(null), label = useRef<HTMLSpanElement>(null);
   const [, setMode] = useState<'rigged' | 'placeholder' | null>(null);
   const onMode = useCallback((m: 'rigged' | 'placeholder') => setMode(m), []);
@@ -66,6 +77,15 @@ export default function Experience() {
         const el = cards.current[i]; if (!el) return;
         tl.fromTo(el, { autoAlpha: 0, y: 26 }, { autoAlpha: 1, y: 0, duration: 0.012, ease: 'power2.out' }, c.a);
         tl.to(el, { autoAlpha: 0, y: -18, duration: 0.012, ease: 'power2.out' }, c.b - 0.012);
+      });
+      /* road reveals: off the left edge -> covering the screen at r.at -> off the right edge. Positions are functions of
+         the viewport so they re-measure on resize; the band is skewed, so add its lean (tan 12deg x height) to clear it. */
+      ROADS.forEach((r, i) => {
+        const el = roads.current[i]; if (!el) return;
+        const dur = r.d ?? ROAD_DUR, lean = () => innerHeight * 1.4 * 0.213;
+        tl.set(el, { autoAlpha: 1 }, r.at - dur / 2);
+        tl.fromTo(el, { x: () => -el.offsetWidth - lean() }, { x: () => innerWidth + lean(), duration: dur, ease: 'power1.inOut' }, r.at - dur / 2);
+        tl.set(el, { autoAlpha: 0 }, r.at + dur / 2);
       });
       /* the badge drop: the panda has launched out of the top of frame; the FitPanda badge falls back down in its place.
          power2.in on the way down is constant acceleration (gravity), then a short rebound and settle as it lands. */
@@ -99,6 +119,15 @@ export default function Experience() {
         <article key={c.k} className="card" ref={el => { cards.current[i] = el; }}>
           <b>{c.k}</b><h2>{c.h}</h2><p>{c.p}</p>
         </article>
+      ))}
+      {ROADS.map((r, i) => (
+        <div key={r.h} className="road" aria-hidden="true" ref={el => { roads.current[i] = el; }}>
+          <div className="road-mark">
+            <img src="/brand/runner.png" alt="" />
+            <span>{r.n}</span>
+            <b>{r.h}</b>
+          </div>
+        </div>
       ))}
       <div className="veil" ref={veil} aria-hidden="true" />
       <div className="fin" ref={fin}>
