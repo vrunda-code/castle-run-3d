@@ -39,10 +39,6 @@ export const PH = {
 } as const;
 export type Phase = keyof typeof PH;
 
-/* One connected course, but each game gets its own camera angle: SHOT_CUTS are hard cuts into the next game's shot
-   (into the rope swing, at the rope release into the roll, into the sweeper). Keyed off scroll, so they work both ways. */
-export const SHOT_CUTS = [0.2, 0.37, 0.53] as const;
-export const shotOf = (u: number) => SHOT_CUTS.filter(c => u >= c).length;
 
 /* x keyframes [u, x] -> monotone cubic (Fritsch-Carlson), C1 continuous */
 const KX: [number, number][] = [

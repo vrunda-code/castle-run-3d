@@ -11,34 +11,20 @@ import Loader from './Loader';
 
 const Scene = dynamic(() => import('./Scene'), { ssr: false });
 
-/* Camera shots, one list of keyframes per shot (one shot per game). Within a shot the framing eases between keyframes;
-   between shots it cuts straight to the next game's angle (SHOT_CUTS in lib/course.ts). */
-type Key = [number, Partial<CameraRig>];
-const SHOTS: Key[][] = [
-  [ // 01 stadium: the sprint
-    [0, { ox: -7, oy: 2.6, oz: 10, lx: 3, ly: 1.1, fov: 38 }],
-    [0.04, { ox: -2.6, oy: 1.3, oz: 6.2, lx: 2.6, ly: 1.0, fov: 42 }],
-    [0.2, { ox: -3.6, oy: 1.0, oz: 7.4, lx: 4, ly: 1.2, fov: 44 }],
-  ],
-  [ // 02 aqua deck: run-up, catch and swing, wide on the gantry and pool
-    [0.2, { ox: -6.5, oy: 2.4, oz: 12, lx: 6, ly: 2.6, fov: 46 }],
-    [0.255, { ox: -3.0, oy: 2.6, oz: 15, lx: 3.4, ly: 3.0, fov: 46 }], // pulled back so the gantry posts frame the shot instead of blocking it
-    [0.37, { ox: -2.2, oy: 2.2, oz: 12, lx: 2.8, ly: 1.4, fov: 46 }],
-  ],
-  [ // 03 the roll: cut to the far side of the pool, looking back as the panda flips toward the lens
-    [0.37, { ox: 9.5, oy: 0.6, oz: 8.5, lx: -2.5, ly: 2.6, fov: 48 }],
-    [0.45, { ox: 4.2, oy: 1.0, oz: 7.5, lx: -0.6, ly: 1.4, fov: 44 }],
-    [0.53, { ox: -3.0, oy: 1.4, oz: 8.4, lx: 3.6, ly: 1.0, fov: 44 }],
-  ],
-  [ // 04 sweeper arena, then home to the finish
-    [0.53, { ox: -2.4, oy: 3.4, oz: 11.5, lx: 3.6, ly: 0.2, fov: 46 }],
-    [0.6, { ox: -1.6, oy: 2.2, oz: 10, lx: 2.2, ly: 0.6, fov: 46 }],
-    [0.63, { ox: 0.4, oy: 1.5, oz: 8.6, lx: 0.4, ly: 0.9, fov: 44 }],
-    [0.7, { ox: -3.2, oy: 1.5, oz: 8, lx: 4, ly: 1.1, fov: 42 }],
-    [0.82, { ox: 5.2, oy: 1.5, oz: 7.6, lx: -0.4, ly: 1.9, fov: 38 }],
-    [0.88, { ox: 6.4, oy: 1.2, oz: 9.4, lx: -0.6, ly: 2.4, fov: 40 }], // wide enough to watch the launch leave the frame
-    [1, { ox: 6.4, oy: 1.2, oz: 9.4, lx: -0.6, ly: 2.4, fov: 40 }],
-  ],
+/* One continuous camera path: the framing eases from keyframe to keyframe along the whole run, no cuts. */
+const CAM: [number, Partial<CameraRig>][] = [
+  [0, { ox: -7, oy: 2.6, oz: 10, lx: 3, ly: 1.1, fov: 38 }],
+  [0.04, { ox: -2.6, oy: 1.3, oz: 6.2, lx: 2.6, ly: 1.0, fov: 42 }],
+  [0.2, { ox: -3.6, oy: 1.0, oz: 7.4, lx: 4, ly: 1.2, fov: 44 }],
+  [0.26, { ox: 3.4, oy: 2.6, oz: 13, lx: -0.6, ly: 2.6, fov: 46 }],   // wide on the rope and gantry
+  [0.37, { ox: -0.6, oy: 1.6, oz: 11.5, lx: 2.6, ly: 1.4, fov: 46 }], // let go: follow the flip side-on
+  [0.47, { ox: -3.0, oy: 1.4, oz: 8.4, lx: 3.6, ly: 1.0, fov: 44 }],
+  [0.56, { ox: -2.4, oy: 3.2, oz: 11, lx: 3.2, ly: 0.2, fov: 46 }],   // high enough to see the sweeper arm coming
+  [0.63, { ox: 0.4, oy: 1.5, oz: 8.6, lx: 0.4, ly: 0.9, fov: 44 }],   // side-on as it passes under
+  [0.7, { ox: -3.2, oy: 1.5, oz: 8, lx: 4, ly: 1.1, fov: 42 }],
+  [0.82, { ox: 5.2, oy: 1.5, oz: 7.6, lx: -0.4, ly: 1.9, fov: 38 }],
+  [0.88, { ox: 6.4, oy: 1.2, oz: 9.4, lx: -0.6, ly: 2.4, fov: 40 }],  // wide enough to watch the launch leave the frame
+  [1, { ox: 6.4, oy: 1.2, oz: 9.4, lx: -0.6, ly: 2.4, fov: 40 }],
 ];
 
 const CARDS = [
@@ -74,10 +60,7 @@ export default function Experience() {
         },
       });
       tl.to(S, { u: 1, duration: 1 }, 0);
-      for (const shot of SHOTS) {
-        if (shot[0][0] > 0) tl.set(S.rig, shot[0][1], shot[0][0]); /* the cut */
-        for (let i = 1; i < shot.length; i++) tl.to(S.rig, { ...shot[i][1], duration: shot[i][0] - shot[i - 1][0], ease: 'power2.inOut' }, shot[i - 1][0]);
-      }
+      for (let i = 1; i < CAM.length; i++) tl.to(S.rig, { ...CAM[i][1], duration: CAM[i][0] - CAM[i - 1][0], ease: 'power2.inOut' }, CAM[i - 1][0]);
       tl.to(hero.current, { autoAlpha: 0, y: -30, duration: 0.025, ease: 'power2.out' }, 0.005);
       CARDS.forEach((c, i) => {
         const el = cards.current[i]; if (!el) return;

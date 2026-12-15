@@ -1,7 +1,6 @@
 'use client';
 /* One connected arena: the running track and grass infield carry the whole run, from the starting blocks past the
-   timber gantry and the pool, across the round foam pad where the sweeper turns, to the finish arch. Each game gets
-   its own camera angle (SHOT_CUTS), but it is all one course. Real geometry, PBR materials,
+   timber gantry and the pool, across the round foam pad where the sweeper turns, to the finish arch. Real geometry, PBR materials,
    and Rapier colliders for everything the athlete or the props touch. */
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';

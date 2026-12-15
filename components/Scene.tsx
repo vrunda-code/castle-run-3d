@@ -11,7 +11,7 @@ import Rope from './Rope';
 import Athlete from './Athlete';
 import Backdrop, { HAZE } from './Backdrop';
 import { S } from '@/lib/store';
-import { sample, shotOf, type Frame } from '@/lib/course';
+import { sample, type Frame } from '@/lib/course';
 import { boot } from '@/lib/loading';
 
 const SUN = new THREE.Vector3(70, 42, 55).normalize();
@@ -40,12 +40,10 @@ function CameraRig({ frame }: { frame: React.RefObject<Frame> }) {
   const cam = useThree(s => s.camera) as THREE.PerspectiveCamera;
   const pos = useMemo(() => new THREE.Vector3(-7, 2.6, 10), []), look = useMemo(() => new THREE.Vector3(3, 1, 0), []);
   const tp = useMemo(() => new THREE.Vector3(), []), tl = useMemo(() => new THREE.Vector3(), []);
-  const first = useRef(true), shot = useRef(-1);
+  const first = useRef(true);
   useFrame((_, dtRaw) => {
     const f = frame.current; if (!f) return;
     const r = S.rig, dt = Math.min(dtRaw, 0.05);
-    /* a new shot is a hard cut: jump straight to its framing instead of gliding there */
-    const sh = shotOf(S.u); if (sh !== shot.current) { shot.current = sh; first.current = true; }
     const ry = f.phase === 'launch' ? 0 : f.root.y; /* hold the shot while the panda launches out of the top of it */
     tp.set(f.root.x + r.ox, Math.max(0.35, ry * 0.7 + r.oy), r.oz);
     tl.set(f.root.x + r.lx, ry * 0.8 + r.ly, 0);
