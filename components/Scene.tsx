@@ -38,8 +38,10 @@ function Sun({ frame }: { frame: React.RefObject<Frame> }) {
 
 function CameraRig({ frame }: { frame: React.RefObject<Frame> }) {
   const cam = useThree(s => s.camera) as THREE.PerspectiveCamera;
+  const size = useThree(s => s.size);
   const pos = useMemo(() => new THREE.Vector3(-7, 2.6, 10), []), look = useMemo(() => new THREE.Vector3(3, 1, 0), []);
   const tp = useMemo(() => new THREE.Vector3(), []), tl = useMemo(() => new THREE.Vector3(), []);
+  const ofP = useMemo(() => new THREE.Vector3(), []), ofL = useMemo(() => new THREE.Vector3(), []);
   const first = useRef(true), scr = useMemo(() => new THREE.Vector3(), []);
   useFrame((_, dtRaw) => {
     const f = frame.current; if (!f) return;
@@ -47,13 +49,35 @@ function CameraRig({ frame }: { frame: React.RefObject<Frame> }) {
     /* after the win the camera rises with the panda (fully, by the time it reaches the final page), so the stadium
        drops away below like the page dropping */
     const up = f.phase === 'launch' || f.phase === 'perch' ? THREE.MathUtils.smoothstep(f.root.y, 1, PAGE_Y * 0.6) : 0;
-    tp.set(f.root.x + r.ox, Math.max(0.35, f.root.y * (0.7 + 0.3 * up) + r.oy), r.oz);
-    tl.set(f.root.x + r.lx, f.root.y * (0.8 + 0.2 * up) + r.ly, 0);
+    /* narrow screens (tablet portrait, phones): the wide-screen framing keeps the panda on the left third, which is
+       off-screen on a phone. Blend to a centred framing: aim at the panda, pull back a little so the obstacle still
+       fits across, and sit the panda slightly above centre so the info card along the bottom stays clear of it. */
+    const cx = THREE.MathUtils.smoothstep(1.72 - cam.aspect, 0, 0.32); // centring: full at 4:3 (tablet), none at 16:9
+    const c = THREE.MathUtils.smoothstep(1.5 - cam.aspect, 0, 0.8);     // pull back + raise: portrait only, full on a phone
+    const pull = 1 + 0.45 * c, sx = r.lx * cx;
+    tp.set(f.root.x + (r.ox - sx) * (1 - 0.25 * c), Math.max(0.35, f.root.y * (0.7 + 0.3 * up) + r.oy * pull - 0.25 * c), r.oz * pull);
+    tl.set(f.root.x + r.lx - sx, f.root.y * (0.8 + 0.2 * up) + r.ly - 0.3 * c, 0);
+    /* phones / portrait tablets, while a game card is up: like desktop, the panda moves to the left third and the card
+       sits beside it on the right. Slide the camera sideways by the amount that puts the panda at about -0.52 NDC. */
+    if (size.width <= 800) {
+      let side = 0;
+      for (const [a, b] of S.pins) side = Math.max(side, THREE.MathUtils.smoothstep(S.u, a - 0.006, a + 0.004) * (1 - THREE.MathUtils.smoothstep(S.u, b - 0.004, b + 0.006)));
+      if (side > 0) {
+        const d = Math.hypot(tp.x - tl.x, tp.y - tl.y, tp.z - tl.z) || 1;
+        const halfW = d * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) * cam.aspect, dx = 0.52 * halfW * side;
+        tp.x += dx; tl.x += dx;
+      }
+    }
     const k = S.reduced || first.current ? 1 : 1 - Math.exp(-dt * 4.2);
     first.current = false;
-    pos.lerp(tp, k); look.lerp(tl, k);
+    /* smooth the framing (offsets from the panda), not the panda's motion: the camera travels exactly with the panda,
+       so however fast the scroll, it never runs out of frame; only changes of angle and distance ease in */
+    tp.sub(f.root); tl.sub(f.root); ofP.lerp(tp, k); ofL.lerp(tl, k);
+    pos.copy(f.root).add(ofP); look.copy(f.root).add(ofL);
     cam.position.copy(pos); cam.lookAt(look);
     cam.updateMatrixWorld();
+    scr.copy(f.root); scr.y += 1.9; scr.project(cam); const top = scr.y;
+    scr.copy(f.root); scr.project(cam); const bot = scr.y; S.scr.h = Math.abs(top - bot) / 2; // panda's height, as a fraction of the screen
     scr.copy(f.root); scr.y += 1.0; scr.project(cam); S.scr.x = scr.x; S.scr.y = scr.y;
     if (Math.abs(cam.fov - r.fov) > 0.01) { cam.fov += (r.fov - cam.fov) * k; cam.updateProjectionMatrix(); }
   });

@@ -7,13 +7,13 @@ import * as THREE from 'three';
 import { useTexture, MeshReflectorMaterial } from '@react-three/drei';
 import { RigidBody, CuboidCollider } from '@react-three/rapier';
 import { useFrame } from '@react-three/fiber';
-import { POOL, SWEEP, FINISH_X, PIVOT, sweepAngle, START_X, BOX, PAGE_Y } from '@/lib/course';
+import { POOL, SWEEP, FINISH_X, PIVOT, sweepAngle, START_X, BOX, PAGE_Y, LAUNCH_X, PH, sample, BLOCK_FEET, START_LINE_X } from '@/lib/course';
 import { S } from '@/lib/store';
-import { trackSet, grassSet, woodSet, vinylSet, concreteSet, waterNormal } from '@/lib/textures';
+import { trackSet, grassSet, vinylSet, concreteSet, waterNormal } from '@/lib/textures';
 
 const LEN = 140, X0 = -30;
 
-function FitPandaBox({ x, y = 0, w = 1.6, h = 1.0, d = 1.2 }: { x: number; y?: number; w?: number; h?: number; d?: number }) {
+function BoxMesh({ w, h, d }: { w: number; h: number; d: number }) {
   const emblem = useTexture('/brand/emblem.png');
   const m = useMemo(() => {
     emblem.colorSpace = THREE.SRGBColorSpace; emblem.anisotropy = 8;
@@ -23,35 +23,148 @@ function FitPandaBox({ x, y = 0, w = 1.6, h = 1.0, d = 1.2 }: { x: number; y?: n
   }, [emblem]);
   const ar = emblem.image ? (emblem.image as HTMLImageElement).height / (emblem.image as HTMLImageElement).width : 1.23, lw = h * 0.62;
   return (
-    <RigidBody type="fixed" colliders={false} position={[x + w / 2, y, 0]}>
-      <CuboidCollider args={[w / 2, h / 2, d / 2]} position={[0, h / 2, 0]} />
+    <group>
       <mesh position={[0, h / 2, 0]} castShadow receiveShadow material={[m.side, m.side, m.top, m.side, m.side, m.side]}>
         <boxGeometry args={[w, h, d]} />
       </mesh>
       {/* foam edge piping */}
       {[-1, 1].map(s => <mesh key={s} position={[0, h, (d / 2) * s]} rotation={[0, 0, Math.PI / 2]} material={m.top} castShadow><capsuleGeometry args={[0.035, w - 0.07, 6, 12]} /></mesh>)}
       <mesh position={[0, h * 0.48, d / 2 + 0.002]} material={m.logo}><planeGeometry args={[lw, lw * ar]} /></mesh>
+    </group>
+  );
+}
+
+function FitPandaBox({ x, y = 0, z = 0, w = 1.6, h = 1.0, d = 1.2, ry = 0 }: { x: number; y?: number; z?: number; w?: number; h?: number; d?: number; ry?: number }) {
+  return (
+    <RigidBody type="fixed" colliders={false} position={[x + w / 2, y, z]} rotation={[0, ry, 0]}>
+      <CuboidCollider args={[w / 2, h / 2, d / 2]} position={[0, h / 2, 0]} />
+      <BoxMesh w={w} h={h} d={d} />
     </RigidBody>
   );
 }
 
-function Gantry() {
-  const wood = useMemo(() => new THREE.MeshStandardMaterial({ ...woodSet([1, 6]), roughness: 0.75 }), []);
-  const steel = useMemo(() => new THREE.MeshStandardMaterial({ color: '#3a3d46', metalness: 0.85, roughness: 0.35 }), []);
-  const h = PIVOT.y + 0.35, px = PIVOT.x;
+/* A three-box pyramid standing in the lane just past the finish arch; the panda runs straight through it and the
+   boxes burst apart, tumble and land on a face. Driven by scroll (each box's flight is a function of how far past
+   the impact we've scrolled), so it rebuilds itself when scrolling back. */
+const PYR_X = FINISH_X - 2.0, PW = 0.85, PH_ = 0.55, PD = 0.85; // square footprint, low
+/* laid across the lane, parallel to the finish line: two long boxes side by side, one on top; logos face the runner */
+const Y0 = -Math.PI / 2, Z1 = PW / 2 + 0.01;
+const PYR = [
+  /* start (x, y, z, yaw) -> rest (x, z, yaw, tipX, tipZ: whole turns only, so every box lands lying flat), arc, delay */
+  { s: [PYR_X, 0, Z1, Y0 + 0.02], e: [PYR_X + 2.8, 2.8, Y0 + 0.7, 0, 0], arc: 0.9, delay: 0.04 },
+  { s: [PYR_X, 0, -Z1, Y0 - 0.03], e: [PYR_X + 3.6, -2.4, Y0 - 0.8, Math.PI * 2, 0], arc: 1.0, delay: 0.06 },
+  { s: [PYR_X, PH_, 0, Y0 + 0.05], e: [PYR_X + 5.4, -3.2, Y0 + 1.9, 0, Math.PI * 2], arc: 1.9, delay: 0 },
+] as const;
+const FLIGHT = 0.035; // scroll from impact to the boxes coming to rest
+
+function PyramidBreak() {
+  const refs = useRef<(THREE.Group | null)[]>([]);
+  /* the scroll position where the panda's leading foot reaches the first box */
+  const u0 = useMemo(() => { let a: number = PH.run3[0], b: number = PH.finish[1]; const f = sample(a);
+    for (let i = 0; i < 30; i++) { const m = (a + b) / 2; sample(m, f); if (f.root.x < PYR_X - PD / 2 - 0.4) a = m; else b = m; } return a; }, []);
+  useFrame(() => {
+    PYR.forEach((b, i) => {
+      const g = refs.current[i]; if (!g) return;
+      const t = THREE.MathUtils.clamp(((S.u - u0) / FLIGHT - b.delay) / (1 - b.delay), 0, 1);
+      const k = 1 - Math.pow(1 - t, 2.2);                       // fast off the hit, slowing into the landing
+      const hop = b.arc * 4 * Math.min(t, 0.8) / 0.8 * (1 - Math.min(t, 0.8) / 0.8); // airborne, then sliding
+      g.position.set(THREE.MathUtils.lerp(b.s[0], b.e[0], k), b.s[1] * (1 - Math.min(1, t / 0.8)) + hop, THREE.MathUtils.lerp(b.s[2], b.e[1], k));
+      const r = Math.min(1, t / 0.8);
+      g.rotation.set(b.e[3] * r, THREE.MathUtils.lerp(b.s[3], b.e[2], k), b.e[4] * r);
+    });
+  });
   return (
     <group>
-      {/* two posts well outside the lane, braced across the lane (z), so nothing blocks the side view */}
-      {[-1, 1].map(s => (
-        <group key={s}>
-          <mesh position={[px, h / 2, 3.2 * s]} castShadow receiveShadow material={wood}><boxGeometry args={[0.3, h, 0.3]} /></mesh>
-          <mesh position={[px, h - 0.9, 2.55 * s]} rotation={[0.78 * s, 0, 0]} castShadow material={wood}><boxGeometry args={[0.14, 1.9, 0.14]} /></mesh>
-          <mesh position={[px, h * 0.32, 3.95 * s]} rotation={[-0.32 * s, 0, 0]} castShadow material={wood}><boxGeometry args={[0.16, h * 0.68, 0.16]} /></mesh>
-          <mesh position={[px, 0.1, 3.5 * s]} castShadow receiveShadow material={steel}><boxGeometry args={[0.6, 0.2, 1.4]} /></mesh>
+      {PYR.map((b, i) => (
+        <group key={i} ref={el => { refs.current[i] = el; }} position={[b.s[0], b.s[1], b.s[2]]}>
+          {/* pivot about the box centre so it tumbles naturally */}
+          <group position={[0, PH_ / 2, 0]}><group position={[0, -PH_ / 2, 0]}><BoxMesh w={PW} h={PH_} d={PD} /></group></group>
         </group>
       ))}
-      <mesh position={[px, h + 0.14, 0]} castShadow material={wood}><boxGeometry args={[0.32, 0.3, 7.0]} /></mesh>
-      <mesh position={[px, PIVOT.y + 0.16, 0]} castShadow material={steel}><torusGeometry args={[0.09, 0.025, 10, 24]} /></mesh>
+    </group>
+  );
+}
+
+/* Rope rig: a painted steel suspension gantry like a competition ninja course. Two square hollow-section pillars on
+   bolted base plates and concrete footings, a deep box beam across the top on bolted end plates, knee braces into the
+   beam, raking struts both ways down to the ground, orange accent collars, and the rope hung from a clevis plate,
+   shackle and swivel at the centre of the beam. Pillars stand outside the lane so the side view stays clear. */
+function Bolts({ at, n = 4, s = 0.12, r = 0.018 }: { at: [number, number, number]; n?: number; s?: number; r?: number }) {
+  return (
+    <group position={at}>
+      {Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2 + Math.PI / 4;
+        return <mesh key={i} position={[Math.cos(a) * s, 0, Math.sin(a) * s]} castShadow><cylinderGeometry args={[r, r, 0.03, 6]} /><meshStandardMaterial color="#b9bec8" metalness={1} roughness={0.3} /></mesh>; })}
+    </group>
+  );
+}
+
+function Gantry() {
+  const mk = () => ({
+    blue: new THREE.MeshPhysicalMaterial({ color: '#2847a8', metalness: 0.55, roughness: 0.38, clearcoat: 0.6, clearcoatRoughness: 0.25 }),
+    orange: new THREE.MeshPhysicalMaterial({ color: '#e0712f', metalness: 0.4, roughness: 0.4, clearcoat: 0.5 }),
+    steel: new THREE.MeshStandardMaterial({ color: '#9aa1ad', metalness: 0.95, roughness: 0.28 }),
+    dark: new THREE.MeshStandardMaterial({ color: '#2b2f38', metalness: 0.85, roughness: 0.4 }),
+    concrete: new THREE.MeshStandardMaterial({ ...concreteSet([1, 1]), roughness: 0.9 }),
+  });
+  const far = useMemo(mk, []);
+  const m = far;
+  const px = PIVOT.x, Z = 3.2, P = 0.3;           // pillar line and section
+  const beamH = 0.5, beamY = PIVOT.y + 0.42 + beamH / 2, top = beamY + beamH / 2;
+  /* a strut between two points, as a rotated box */
+  const strut = (m: typeof far, k: string, a: THREE.Vector3, b: THREE.Vector3, t = 0.14, occluder = false) => {
+    const mid = a.clone().add(b).multiplyScalar(0.5), d = b.clone().sub(a), len = d.length();
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    return <mesh key={k} userData={{ occluder }} position={mid} quaternion={q} castShadow receiveShadow material={m.blue}><boxGeometry args={[t, len, t]} /></mesh>;
+  };
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  return (
+    <group>
+      {[-1, 1].map(s => {
+        const z = Z * s, m = far;
+        return (
+          <group key={s}>
+            {/* footing, base plate, bolts */}
+            <mesh position={[px, 0.06, z]} receiveShadow castShadow material={m.concrete}><boxGeometry args={[1.1, 0.14, 1.1]} /></mesh>
+            <mesh position={[px, 0.145, z]} castShadow material={m.dark}><boxGeometry args={[0.62, 0.03, 0.62]} /></mesh>
+            <Bolts at={[px, 0.17, z]} s={0.3} r={0.022} />
+            {/* gusset plates at the foot */}
+            {[0, Math.PI / 2].map(r => <mesh key={r} position={[px, 0.32, z]} rotation={[0, r, 0]} castShadow material={m.blue}><boxGeometry args={[0.6, 0.32, 0.02]} /></mesh>)}
+            {/* pillar: square hollow section with a cap and an orange collar */}
+            <mesh position={[px, (top - 0.02) / 2 + 0.08, z]} castShadow receiveShadow material={m.blue}><boxGeometry args={[P, top - 0.18, P]} /></mesh>
+            <mesh position={[px, top + 0.02, z]} castShadow material={m.dark}><boxGeometry args={[P + 0.06, 0.04, P + 0.06]} /></mesh>
+            <mesh position={[px, 2.2, z]} castShadow material={m.orange}><boxGeometry args={[P + 0.03, 0.14, P + 0.03]} /></mesh>
+            <mesh position={[px, 0.62, z]} castShadow material={m.orange}><boxGeometry args={[P + 0.03, 0.06, P + 0.03]} /></mesh>
+            {/* beam end plate, bolted to the pillar */}
+            <mesh position={[px, beamY, z - 0.17 * s]} castShadow material={m.dark}><boxGeometry args={[0.5, beamH + 0.16, 0.03]} /></mesh>
+            {[-1, 1].map(i => [-1, 1].map(j => <mesh key={i + '' + j} position={[px + 0.17 * i, beamY + 0.25 * j, z - 0.19 * s]} rotation={[Math.PI / 2, 0, 0]} castShadow><cylinderGeometry args={[0.02, 0.02, 0.03, 6]} /><meshStandardMaterial color="#b9bec8" metalness={1} roughness={0.3} /></mesh>))}
+            {/* knee brace from pillar into the beam, with bolted plates at both ends */}
+            {strut(m, 'k' + s, V(px, beamY - 1.5, z - 0.12 * s), V(px, beamY - 0.18, z - 1.25 * s), 0.12)}
+            <mesh position={[px, beamY - beamH / 2 - 0.01, z - 1.25 * s]} castShadow material={m.dark}><boxGeometry args={[0.3, 0.02, 0.3]} /></mesh>
+            {/* raking struts: outward (across the lane) and fore/aft (along it), landing on their own footings */}
+            {strut(m, 'o' + s, V(px, top - 2.2, z + 0.12 * s), V(px, 0.12, z + 1.9 * s), 0.16)}
+            {[-1, 1].map(f => strut(m, 'f' + s + f, V(px + 0.12 * f, top - 2.9, z), V(px + 1.7 * f, 0.12, z), 0.14))}
+            {[V(px, 0.06, z + 1.95 * s), V(px - 1.75, 0.06, z), V(px + 1.75, 0.06, z)].map((p, i) => (
+              <group key={'ft' + i}>
+                <mesh position={p} receiveShadow castShadow material={m.concrete}><boxGeometry args={[0.5, 0.12, 0.5]} /></mesh>
+                <mesh position={[p.x, 0.135, p.z]} castShadow material={m.dark}><boxGeometry args={[0.32, 0.03, 0.32]} /></mesh>
+                <Bolts at={[p.x, 0.16, p.z]} s={0.11} r={0.015} />
+              </group>
+            ))}
+          </group>
+        );
+      })}
+      {/* the beam: a deep box section with top and bottom flanges and orange end bands */}
+      <mesh position={[px, beamY, 0]} castShadow receiveShadow material={m.blue}><boxGeometry args={[0.36, beamH, Z * 2 - 0.34]} /></mesh>
+      {[-1, 1].map(j => <mesh key={j} position={[px, beamY + (beamH / 2 + 0.012) * j, 0]} castShadow material={m.blue}><boxGeometry args={[0.46, 0.025, Z * 2 - 0.34]} /></mesh>)}
+      {[-1, 1].map(s => <mesh key={'band' + s} position={[px, beamY, (Z - 0.6) * s]} castShadow material={m.orange}><boxGeometry args={[0.37, beamH + 0.01, 0.12]} /></mesh>)}
+      {/* rope hardware: clevis plate, shackle, swivel */}
+      <mesh position={[px, beamY - beamH / 2 - 0.02, 0]} castShadow material={m.dark}><boxGeometry args={[0.34, 0.03, 0.26]} /></mesh>
+      <Bolts at={[px, beamY - beamH / 2 - 0.04, 0]} s={0.1} r={0.014} />
+      {[-1, 1].map(s => <mesh key={'cl' + s} position={[px, beamY - beamH / 2 - 0.1, 0.045 * s]} castShadow material={m.steel}><boxGeometry args={[0.12, 0.14, 0.016]} /></mesh>)}
+      <mesh position={[px, beamY - beamH / 2 - 0.15, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow material={m.steel}><cylinderGeometry args={[0.016, 0.016, 0.13, 10]} /></mesh>
+      <mesh position={[px, PIVOT.y + 0.24, 0]} castShadow material={m.steel}><torusGeometry args={[0.07, 0.016, 10, 28]} /></mesh>
+      <mesh position={[px, PIVOT.y + 0.12, 0]} castShadow material={m.steel}><cylinderGeometry args={[0.035, 0.045, 0.09, 16]} /></mesh>
+      <mesh position={[px, PIVOT.y + 0.06, 0]} castShadow material={m.steel}><torusGeometry args={[0.04, 0.012, 8, 20]} /></mesh>
     </group>
   );
 }
@@ -129,6 +242,23 @@ function FinishArch() {
   );
 }
 
+/* stacked FitPanda boxes flanking the finish line: a pyramid on the far side, a low pair on the near side (kept low
+   and set back so they never block the camera's view of the panda crossing the line) */
+function FinishBoxes() {
+  const x = FINISH_X - 2.5;
+  return (
+    <group>
+      <FitPandaBox x={x - 2.6} z={-3.6} w={1.3} h={0.9} d={1.0} ry={0.04} />
+      <FitPandaBox x={x - 1.1} z={-3.7} w={1.3} h={0.9} d={1.0} ry={-0.05} />
+      <FitPandaBox x={x - 1.9} y={0.9} z={-3.65} w={1.2} h={0.8} d={0.95} ry={0.08} />
+      <FitPandaBox x={x + 0.7} z={-3.5} w={1.1} h={0.7} d={0.9} ry={-0.12} />
+      <FitPandaBox x={x + 2.2} z={-4.4} w={1.2} h={0.8} d={0.95} ry={0.22} />
+      <FitPandaBox x={x - 2.2} z={3.9} w={1.1} h={0.6} d={0.9} ry={-0.1} />
+      <FitPandaBox x={x + 0.9} z={4.0} w={1.1} h={0.6} d={0.9} ry={0.14} />
+    </group>
+  );
+}
+
 function Stands() {
   const lockup = useTexture('/brand/lockup.png');
   const seat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2a3550', roughness: 0.6, metalness: 0.3 }), []);
@@ -165,7 +295,6 @@ function Stadium() {
     sh.holes.push(hole); return new THREE.ShapeGeometry(sh);
   }, []);
   const line = useMemo(() => new THREE.MeshStandardMaterial({ color: '#f3f1ea', roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -1 }), []);
-  const blocks = useMemo(() => new THREE.MeshStandardMaterial({ color: '#c9ccd4', metalness: 0.85, roughness: 0.3 }), []);
   return (
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow material={grass} geometry={grassGeo} />
@@ -176,16 +305,85 @@ function Stadium() {
           {[-3, -1.8, -0.6, 0.6, 1.8, 3].map(z => <mesh key={z} rotation={[-Math.PI / 2, 0, 0]} position={[(a + b) / 2, 0.008, z]} material={line}><planeGeometry args={[b - a, 0.05]} /></mesh>)}
         </group>
       ))}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[START_X + 0.3, 0.009, 0]} material={line}><planeGeometry args={[0.08, 6]} /></mesh>
-      {/* starting blocks */}
-      <group position={[START_X - 0.55, 0, 0]}>
-        <mesh position={[0, 0.03, 0]} material={blocks} castShadow><boxGeometry args={[0.7, 0.04, 0.16]} /></mesh>
-        {[[-0.2, 0.12], [0.18, -0.12]].map(([x, z]) => <mesh key={x} position={[x, 0.1, z]} rotation={[0, 0, 0.8]} castShadow><boxGeometry args={[0.04, 0.16, 0.13]} /><meshStandardMaterial color="#d36f33" roughness={0.5} /></mesh>)}
-      </group>
+      <StartBlocks />
       <FitPandaBox x={START_X - 3.6} />
       {/* the box jump: first obstacle, right under the rope gantry */}
       <FitPandaBox x={BOX.x0} w={BOX.w} h={BOX.h} d={BOX.d} />
       <Stands />
+    </group>
+  );
+}
+
+/* Sprint starting blocks, competition style: a low royal-blue steel spine rail with a notched adjustment rack, two
+   independent footplate carriages clamped to it (orange locking pins), each with an angled plate faced in ribbed
+   anti-slip rubber, a steel hinge and a rear strut; spiked end plates pin the rail to the track. The plates are placed
+   from BLOCK_FEET so each sits flush under the panda's sole in the set position. A painted orange start line ahead. */
+const SOLE = 0.06; // shoe sole below the ankle-to-ball line
+function plate(f: { a: readonly [number, number]; t: readonly [number, number] }) {
+  const dx = f.t[0] - f.a[0], dy = f.t[1] - f.a[1], len = Math.hypot(dx, dy), d = [dx / len, dy / len];
+  const th = Math.atan2(-d[1], d[0]), n = [Math.sin(th), Math.cos(th)];  // n: plate normal, up and forward
+  const p0 = [f.a[0] - n[0] * SOLE, f.a[1] - n[1] * SOLE];               // a point on the sole line
+  const s0 = (0.02 - p0[1]) / d[1];                                      // where the sole line meets the track
+  const foot = [p0[0] + d[0] * s0, 0.02], L = 0.22;
+  return { th, n, foot, L, c: [foot[0] - d[0] * L / 2, foot[1] - d[1] * L / 2] };
+}
+function StartBlocks() {
+  const emblem = useTexture('/brand/emblem.png');
+  const m = useMemo(() => ({
+    blue: new THREE.MeshPhysicalMaterial({ color: '#2847a8', metalness: 0.6, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.25 }),
+    orange: new THREE.MeshPhysicalMaterial({ color: '#e0712f', metalness: 0.3, roughness: 0.4, clearcoat: 0.4 }),
+    steel: new THREE.MeshStandardMaterial({ color: '#b4bac4', metalness: 1, roughness: 0.25 }),
+    rubber: new THREE.MeshStandardMaterial({ ...vinylSet([2, 3], [34, 36, 44]), roughness: 0.92 }),
+    line: new THREE.MeshStandardMaterial({ color: '#e0712f', roughness: 0.65, polygonOffset: true, polygonOffsetFactor: -2 }),
+    logo: new THREE.MeshStandardMaterial({ map: emblem, transparent: true, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }),
+  }), [emblem]);
+  const x0 = -0.78, x1 = 0.05, rl = x1 - x0, rx = (x0 + x1) / 2; // rail extent, relative to START_X
+  return (
+    <group position={[START_X, 0, 0]}>
+      {/* spine rail with its notched rack and spiked end plates */}
+      <mesh position={[rx, 0.022, 0]} castShadow receiveShadow material={m.blue}><boxGeometry args={[rl, 0.04, 0.1]} /></mesh>
+      <mesh position={[rx, 0.044, 0]} castShadow material={m.steel}><boxGeometry args={[rl - 0.06, 0.006, 0.05]} /></mesh>
+      {Array.from({ length: Math.floor((rl - 0.08) / 0.035) }, (_, i) => (
+        <mesh key={i} position={[x0 + 0.05 + i * 0.035, 0.05, 0]} castShadow material={m.steel}><boxGeometry args={[0.012, 0.01, 0.05]} /></mesh>
+      ))}
+      {[x0, x1].map(x => (
+        <group key={x} position={[x, 0, 0]}>
+          <mesh position={[0, 0.006, 0]} castShadow receiveShadow material={m.steel}><boxGeometry args={[0.07, 0.012, 0.2]} /></mesh>
+          {[-0.07, 0.07].map(z => <mesh key={z} position={[0, 0.016, z]} castShadow material={m.steel}><cylinderGeometry args={[0.011, 0.011, 0.012, 6]} /></mesh>)}
+        </group>
+      ))}
+      {/* subtle branding: a small emblem on the rail's side, facing the camera */}
+      <mesh position={[rx + 0.12, 0.022, 0.0505]} material={m.logo}><planeGeometry args={[0.032, 0.039]} /></mesh>
+      <mesh position={[x1 - 0.01, 0.022, 0.0505]} material={m.orange}><planeGeometry args={[0.04, 0.03]} /></mesh>
+      {(['front', 'rear'] as const).map(k => {
+        const f = BLOCK_FEET[k], P = plate(f), z = f.z, side = Math.sign(z);
+        const hingeX = P.foot[0], backX = P.foot[0] - Math.cos(P.th) * P.L, topY = Math.sin(P.th) * P.L;
+        return (
+          <group key={k}>
+            {/* carriage clamped over the rail, arm out to the footplate, orange locking pin */}
+            <mesh position={[hingeX - 0.06, 0.035, 0]} castShadow material={m.blue}><boxGeometry args={[0.14, 0.03, 0.13]} /></mesh>
+            <mesh position={[hingeX - 0.06, 0.02, z / 2 + side * 0.03]} castShadow material={m.blue}><boxGeometry args={[0.12, 0.025, Math.abs(z) - 0.02]} /></mesh>
+            <mesh position={[hingeX - 0.06, 0.062, -side * 0.045]} castShadow material={m.orange}><cylinderGeometry args={[0.012, 0.012, 0.03, 10]} /></mesh>
+            <mesh position={[hingeX - 0.06, 0.08, -side * 0.045]} castShadow material={m.orange}><sphereGeometry args={[0.016, 12, 8]} /></mesh>
+            {/* footplate frame (blue), its orange edge and the ribbed rubber face, tilted to the foot's angle */}
+            <group position={[P.c[0], P.c[1], z]} rotation={[0, 0, -P.th]}>
+              <mesh position={[0, -0.014, 0]} castShadow receiveShadow material={m.blue}><boxGeometry args={[P.L, 0.022, 0.15]} /></mesh>
+              <mesh position={[0, -0.002, 0]} castShadow material={m.rubber}><boxGeometry args={[P.L - 0.02, 0.006, 0.13]} /></mesh>
+              {Array.from({ length: 7 }, (_, i) => <mesh key={i} position={[-P.L / 2 + 0.025 + i * 0.028, 0.003, 0]} castShadow material={m.rubber}><boxGeometry args={[0.01, 0.006, 0.12]} /></mesh>)}
+              {[-1, 1].map(e => <mesh key={e} position={[0, -0.012, e * 0.078]} castShadow material={m.orange}><boxGeometry args={[P.L, 0.026, 0.008]} /></mesh>)}
+            </group>
+            {/* hinge at the foot of the plate, rear strut up to the top of it */}
+            <mesh position={[hingeX - 0.01, 0.02, z]} rotation={[Math.PI / 2, 0, 0]} castShadow material={m.steel}><cylinderGeometry args={[0.014, 0.014, 0.17, 12]} /></mesh>
+            {(() => { const a = new THREE.Vector3(backX - 0.04, 0.02, z), b = new THREE.Vector3(backX + 0.02, topY - 0.01, z);
+              const mid = a.clone().add(b).multiplyScalar(0.5), dir = b.clone().sub(a), len = dir.length();
+              return <mesh position={mid} quaternion={new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize())} castShadow material={m.blue}><boxGeometry args={[0.03, len, 0.1]} /></mesh>; })()}
+            <mesh position={[backX - 0.04, 0.012, z]} castShadow material={m.blue}><boxGeometry args={[0.05, 0.024, 0.13]} /></mesh>
+            {[-0.04, 0.04].map(dz => <mesh key={dz} position={[backX - 0.04, 0.027, z + dz]} castShadow material={m.steel}><cylinderGeometry args={[0.009, 0.009, 0.008, 6]} /></mesh>)}
+          </group>
+        );
+      })}
+      {/* the start line: painted orange across the lane, just ahead of the hands */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[START_LINE_X, 0.01, 0]} material={m.line}><planeGeometry args={[0.07, 6]} /></mesh>
     </group>
   );
 }
@@ -221,7 +419,7 @@ function LandingSpot() {
     return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, opacity: 0 });
   }, []);
   useFrame(() => { mat.opacity = THREE.MathUtils.smoothstep(S.u, 0.935, 0.95); });
-  return <mesh position={[FINISH_X, PAGE_Y + 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mat}><circleGeometry args={[0.9, 48]} /></mesh>;
+  return <mesh position={[LAUNCH_X, PAGE_Y + 0.01, 0]} rotation={[-Math.PI / 2, 0, 0]} material={mat}><circleGeometry args={[0.9, 48]} /></mesh>;
 }
 
 export default function World() {
@@ -237,6 +435,8 @@ export default function World() {
       <Pool />
       <SweeperPad />
       <FinishArch />
+      <FinishBoxes />
+      <PyramidBreak />
       <LandingSpot />
     </group>
   );

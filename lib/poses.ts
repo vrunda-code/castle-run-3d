@@ -56,14 +56,14 @@ export function poseFor(f: Frame, time: number): Pose {
     case 'run2': return sprint(gait, 1.0, 14);
     case 'hurdle': {
       if (t < 0.22) return mixP(sprint(gait, 1.0, 14), TAKEOFF, sm(0, 0.22, t));
-      if (t < 0.5) return mixP(TAKEOFF, HURDLEP, sm(0.22, 0.45, t));
-      return mixP(HURDLEP, REACHLAND, sm(0.62, 0.95, t));
+      if (t < 0.5) return mixP(TAKEOFF, LEAP, sm(0.22, 0.4, t));
+      return mixP(LEAP, REACHLAND, sm(0.65, 0.95, t));
     }
     case 'run3': return sprint(gait, 1.0 - 0.4 * sm(0.75, 1, t), 14);
-    case 'finish': return mixP(sprint(gait, 0.5, 8), WIN, sm(0.3, 0.9, t));
+    case 'finish': return sprint(gait, 1.0 - 0.5 * sm(0.5, 1, t), 14 - 6 * sm(0.5, 1, t)); /* run through the line, easing off */
     case 'launch': {
-      /* from the victory pose: sink, then explode upward, arms driving overhead, legs trailing */
-      if (t < LAUNCH_DIP) return mixP(WIN, CROUCH, sm(0, LAUNCH_DIP, t));
+      /* out of the run: sink, then explode upward, arms driving overhead, legs trailing */
+      if (t < LAUNCH_DIP) return mixP(STAND, CROUCH, sm(0, LAUNCH_DIP, t));
       const up = { ...REACH, hipL: 8, kneeL: 20, hipR: -6, kneeR: 28 };
       if (t < 0.6) return mixP(TAKEOFF, up, sm(LAUNCH_DIP, LAUNCH_DIP + 0.08, t));
       if (t < 0.92) return mixP(up, REACHLAND, sm(0.6, 0.85, t));

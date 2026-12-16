@@ -29,7 +29,15 @@ export const LAND_X = 48.2;                                    // touch-down aft
 /* the sweeper: a padded arm on a motor post behind the lane, swinging across it at hip height */
 export const SWEEP = { x: 60, post: -4.2, len: 7.8, y: 0.62, r: 0.24 }; // reach stops short of the ad boards
 export const HURDLE = { x0: 58.3, x1: 61.9, apex: 1.32 };
+/* the starting blocks: ankle and ball-of-foot of each foot in the set position (x relative to START_X, y up, z across).
+   Front foot (left) at ~50 degrees, rear foot (right) steeper at ~60 degrees, the balls of both feet on the track. */
+export const BLOCK_FEET = {
+  front: { a: [-0.2, 0.155], t: [-0.113, 0.05], z: -0.15 },
+  rear: { a: [-0.5, 0.175], t: [-0.43, 0.052], z: 0.15 },
+} as const;
+export const START_LINE_X = 0.52; // relative to START_X, just ahead of the hands
 export const FINISH_X = 76;
+export const LAUNCH_X = FINISH_X + 3; // runs through the line and springs up from just past it
 export const LAUNCH_DIP = 0.08; // share of the launch phase spent crouching before the spring
 export const PAGE_Y = 40;       // height of the final page the panda lands on, well above the stadium
 const LAUNCH_APEX = PAGE_Y + 4;
@@ -50,7 +58,7 @@ export type Phase = keyof typeof PH;
 /* x keyframes [u, x] -> monotone cubic (Fritsch-Carlson), C1 continuous */
 const KX: [number, number][] = [
   [0, START_X], [0.045, START_X], [0.13, BOX_TAKEOFF], [0.165, BOX_STAND], [0.185, BOX_STAND], [0.215, xC], [0.35, xR], [0.46, LAND_X], [0.49, 49.6], [0.6, HURDLE.x0],
-  [0.66, HURDLE.x1], [0.8, FINISH_X - 1], [0.87, FINISH_X], [1, FINISH_X],
+  [0.66, HURDLE.x1], [0.8, FINISH_X - 1], [0.87, LAUNCH_X], [1, LAUNCH_X],
 ];
 const mono = (() => {
   const n = KX.length, xs = KX.map(k => k[0]), ys = KX.map(k => k[1]);
@@ -134,7 +142,12 @@ export function sample(u: number, out?: Frame): Frame {
       break;
     }
     case 'perch': y = PAGE_Y; f.yaw = -Math.PI / 2 * THREE.MathUtils.smoothstep(t, 0.05, 0.4); f.cheer = THREE.MathUtils.smoothstep(t, 0.15, 0.5); break; /* turn to face us */
-    case 'hurdle': { const s = (x - HURDLE.x0) / (HURDLE.x1 - HURDLE.x0); y = qb(0, HURDLE.apex * 2, 0, s); f.tilt = -0.12 * Math.sin(Math.PI * s); break; }
+    case 'hurdle': {
+      const s = (x - HURDLE.x0) / (HURDLE.x1 - HURDLE.x0); y = qb(0, HURDLE.apex * 2, 0, s); f.tilt = -0.12 * Math.sin(Math.PI * s);
+      /* hurdler's split over the arm: front leg reaching, back leg trailing, open through the top of the jump */
+      f.split = THREE.MathUtils.smoothstep(s, 0.12, 0.35) * (1 - THREE.MathUtils.smoothstep(s, 0.68, 0.9));
+      break;
+    }
     default: y = 0;
   }
   f.root.set(x, y, 0);

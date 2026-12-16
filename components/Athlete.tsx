@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
+import { S } from '@/lib/store';
 import { RigidBody, CapsuleCollider, type RapierRigidBody } from '@react-three/rapier';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
@@ -71,12 +72,17 @@ export function useCharacter() {
 /* Rig axes (Mixamo-style, bones along +Y from the T-pose): Arm x lowers/raises, Arm z swings forward/back (mirrored
    left/right), ForeArm z bends the elbow forward. Tuned in the browser against hand and elbow positions. */
 const CHEER: Record<string, [number, number, number]> = {
-  LeftArm: [-1.6, 1.0, -0.5], LeftForeArm: [0, 0, -1.4], LeftHand: [0, 0, 0],      // folded across the chest
-  RightArm: [-1.55, 0, 0.5], RightForeArm: [0, 0, 2.1], RightHand: [0, 0.75, 0.6], // forearm up, paw turned thumb-up
-  RightHandIndex1: [0, 0, -1.6], RightHandIndex2: [0, 0, -1.6],                    // fingers curled into a fist
-  RightHandThumb1: [0, 0, 0], RightHandThumb2: [0, 0, 0],                          // thumb straight up
+  /* arms crossed, solved against the rig: forearms level across the chest, each hand just past the middle, right over left */
+  LeftArm: [-1.513, 0.889, -1.061], LeftForeArm: [-0.339, 0.423, -0.633], LeftHand: [0, 0, 0],
+  RightArm: [-1.761, -0.701, 1.065], RightForeArm: [-0.576, -0.189, 0.349], RightHand: [0, 0, 0],
+  LeftHandIndex1: [0, 0, 1.4], LeftHandIndex2: [0, 0, 1.4], RightHandIndex1: [0, 0, -1.4], RightHandIndex2: [0, 0, -1.4], // fists
 };
-const qT = new THREE.Quaternion(), eT = new THREE.Euler();
+/* legs in the blocks (local bone rotations, solved against the rig for BLOCK_FEET) */
+const BLOCKS: Record<string, [number, number, number]> = {
+  LeftUpLeg: [1.521, 0.053, 0.007], LeftLeg: [1.688, 0.03, -0.014], LeftFoot: [-1.719, -0.062, -0.041],
+  RightUpLeg: [2.257, -0.008, 0.025], RightLeg: [1.232, -0.022, 0.02], RightFoot: [-1.818, 0.035, 0.011],
+};
+const qT = new THREE.Quaternion(), eT = new THREE.Euler(), gp = new THREE.Vector3(), gt = new THREE.Vector3();
 
 function Rigged({ data, frame }: { data: Loaded; frame: React.RefObject<Frame> }) {
   const outer = useRef<THREE.Group>(null!), spin = useRef<THREE.Group>(null!);
@@ -101,6 +107,8 @@ function Rigged({ data, frame }: { data: Loaded; frame: React.RefObject<Frame> }
     }
     return { model, mixer, actions };
   }, [data]);
+  const paws = useMemo(() => ['LeftHand', 'RightHand', 'LeftHandIndex1', 'RightHandIndex1'].map(n => model.getObjectByName(n)).filter(Boolean) as THREE.Object3D[], [model]);
+  const blockBones = useMemo(() => Object.keys(BLOCKS).map(n => [n, model.getObjectByName(n)] as const).filter(([, b]) => b), [model]);
   const cheerBones = useMemo(() => Object.keys(CHEER).map(n => [n, model.getObjectByName(n)] as const).filter(([, b]) => b), [model]);
   const legs = useMemo(() => ({ L: model.getObjectByName('LeftUpLeg') ?? model.getObjectByProperty('name', 'mixamorigLeftUpLeg'), R: model.getObjectByName('RightUpLeg') ?? model.getObjectByProperty('name', 'mixamorigRightUpLeg') }), [model]);
   const w = useRef<Partial<Record<ClipName, number>>>({}), clock = useRef<Partial<Record<ClipName, number>>>({});
@@ -123,8 +131,18 @@ function Rigged({ data, frame }: { data: Loaded; frame: React.RefObject<Frame> }
     }
     mixer.update(0);
     /* box jump freeze: open the legs into a split on top of the clip (thighs swing in their sagittal plane) */
+    /* feet in the blocks through "set"; released through the rise so the legs drive off the plates into the first stride */
+    const inBlocks = f.phase === 'set' ? 1 - THREE.MathUtils.smoothstep(f.t, 0.55, 0.92) : 0;
+    if (inBlocks > 0.001) for (const [n, b] of blockBones) { const e = BLOCKS[n]; qT.setFromEuler(eT.set(e[0], e[1], e[2])); b!.quaternion.slerp(qT, inBlocks); }
     if (f.cheer > 0.001) for (const [n, b] of cheerBones) { const e = CHEER[n]; qT.setFromEuler(eT.set(e[0], e[1], e[2])); b!.quaternion.slerp(qT, f.cheer); }
     if (f.split > 0.001) { if (legs.L) legs.L.rotation.x -= 1.05 * f.split; if (legs.R) legs.R.rotation.x += 0.85 * f.split; }
+    /* publish the real grip point (centre of the closed paws) so the rope is held exactly there, not where the course
+       math assumes the hands are */
+    if (f.phase === 'swing' && paws.length) {
+      outer.current.updateMatrixWorld(true);
+      gp.set(0, 0, 0); for (const b of paws) gp.add(b.getWorldPosition(gt)); gp.divideScalar(paws.length);
+      S.grip.x = gp.x; S.grip.y = gp.y; S.grip.z = gp.z; S.grip.ok = true;
+    } else S.grip.ok = false;
   });
 
   return (

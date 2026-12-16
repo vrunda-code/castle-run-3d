@@ -91,13 +91,27 @@ export const concreteSet = (repeat: [number, number]) => {
   return build('concrete', S, repeat, () => { const n = fbm(S, 6, 5, 43); return n.map((v, i) => v * 0.8 + p[i] * 0.2); },
     (h, i) => { const k = 0.7 + h * 0.35 - (p[i] > 0.985 ? 0.25 : 0); return [168 * k, 166 * k, 160 * k]; }, h => 0.85 + h * 0.1, 1.8);
 };
+/* braided climbing rope: strands spiralling both ways and passing over and under each other (u = around, v = along).
+   One tile is 4 strands around by 4 plaits along; the over/under gives deep grooves for the normal map. */
 export const ropeSet = (repeat: [number, number]) => {
-  const S = 128;
-  return build('rope', S, repeat, () => {
-    const out = new Float32Array(S * S);
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) out[y * S + x] = 0.5 + 0.5 * Math.sin(((x + y * 0.9) / S) * Math.PI * 2 * 6);
+  const S = 256;
+  return build('rope-braid', S, repeat, () => {
+    const out = new Float32Array(S * S), K = 4;
+    const fib = fbm(S, 64, 2, 91);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const u = x / S, v = y / S;
+      const a = (u + v) * K, b = (u - v + 1) * K;             // the two strand families
+      const fa = a - Math.floor(a), fb = b - Math.floor(b);
+      const pa = Math.sin(Math.PI * fa), pb = Math.sin(Math.PI * fb); // round profile across each strand
+      const over = (Math.floor(a) + Math.floor(b)) % 2 === 0;  // who is on top at this crossing
+      const ha = pa * (over ? 1 : 0.72), hb = pb * (over ? 0.72 : 1);
+      const i = y * S + x;
+      /* fine twisted fibres along each strand */
+      const twist = 0.5 + 0.5 * Math.sin((ha > hb ? fa : fb) * Math.PI * 14 + (ha > hb ? b : a) * 6);
+      out[i] = Math.pow(Math.max(ha, hb), 0.7) * 0.82 + twist * 0.1 + fib[i] * 0.08;
+    }
     return out;
-  }, h => { const k = 0.6 + h * 0.5; return [196 * k, 164 * k, 112 * k]; }, () => 0.95, 4);
+  }, h => { const k = 0.42 + h * 0.62; return [182 * k, 148 * k, 102 * k]; }, h => 0.98 - h * 0.12, 6);
 };
 export function waterNormal() {
   const S = 512; const key = 'water';

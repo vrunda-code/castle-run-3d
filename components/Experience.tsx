@@ -30,8 +30,8 @@ const CAM: [number, Partial<CameraRig>][] = [
   [0.7, { ox: -3.2, oy: 1.5, oz: 8, lx: 4, ly: 1.1, fov: 42 }],
   [0.8, { ox: 5.2, oy: 1.5, oz: 7.6, lx: -0.4, ly: 1.9, fov: 38 }],
   [0.87, { ox: 5.2, oy: 1.5, oz: 7.6, lx: -0.4, ly: 1.9, fov: 38 }],
-  [0.95, { ox: 0, oy: 1.2, oz: 9, lx: 0, ly: 1.2, fov: 40 }],    // the final page: panda centred, badge above, text below
-  [1, { ox: 0, oy: 1.2, oz: 9, lx: 0, ly: 1.2, fov: 40 }],
+  [0.95, { ox: 0, oy: 0.75, oz: 10, lx: 0, ly: 0.75, fov: 40 }],    // the final page: panda centred, badge above, text below
+  [1, { ox: 0, oy: 0.75, oz: 10, lx: 0, ly: 0.75, fov: 40 }],
 ];
 
 type Card = {
@@ -43,13 +43,13 @@ const CARDS: Card[] = [
   { a: 0.128, b: 0.195, pin: true, k: 'Game 02 / 05', tag: 'Power', h: 'Box Jump',
     p: 'Four hard strides, plant, and spring up onto the FitPanda box. Land it, and launch straight off it for the rope.',
     tags: ['Speed', 'Explosive legs', 'Timing'], stats: [['Strength', 0.4], ['Skill', 0.7], ['Cardio', 0.6]], foot: ['1.1 m', 'padded FitPanda box'] },
-  { a: 0.222, b: 0.338, k: '03 · Rope Swing', h: 'Catch it in the air', p: 'Off the box, hands find the rope, and the swing carries the run out over the water.' },
+  { a: 0.222, b: 0.338, pin: true, k: '03 · Rope Swing', h: 'Catch it in the air', p: 'Off the box, hands find the rope, and the swing carries the run out over the water.' },
   { a: 0.36, b: 0.455, pin: true, k: 'Game 04 / 05', tag: 'Agility', h: 'The Roll',
     p: 'Let go at the top of the swing, tuck tight, and turn one full forward roll in the air before the feet find the deck.',
     tags: ['Release timing', 'Air awareness', 'Core'], stats: [['Strength', 0.45], ['Skill', 0.9], ['Cardio', 0.35]], foot: ['360°', 'forward roll off the rope'] },
   { a: 0.585, b: 0.675, pin: true, k: '05 · The Sweeper', h: 'Jump the arm', p: 'A padded arm sweeps the lane at hip height. Time the jump, knees up, and it passes underneath.' },
 ];
-const GAMES = [[0, 'Start'], [0.045, 'Sprint'], [0.1, 'Box Jump'], [0.185, 'Rope Swing'], [0.35, 'The Roll'], [0.49, 'Run'], [0.58, 'The Sweeper'], [0.66, 'Home Straight'], [0.8, 'Finish']] as const;
+const GAMES = [[0, 'Start'], [0.045, 'Sprint'], [0.1, 'Box Jump'], [0.185, 'Rope Swing'], [0.35, 'The Roll'], [0.49, 'Run'], [0.58, 'The Sweeper'], [0.66, 'Home Straight'], [0.8, 'Finish']] /* through the line, no stop */ as const;
 
 export default function Experience() {
   const scroller = useRef<HTMLDivElement>(null), hero = useRef<HTMLDivElement>(null), fin = useRef<HTMLDivElement>(null);
@@ -69,7 +69,7 @@ export default function Experience() {
       const tl = gsap.timeline({
         defaults: { ease: 'none' },
         scrollTrigger: {
-          trigger: scroller.current, start: 'top top', end: 'bottom bottom', scrub: S.reduced ? true : 0.7,
+          trigger: scroller.current, start: 'top top', end: 'bottom bottom', scrub: S.reduced ? true : 0.45,
         },
         onUpdate: () => { /* runs on the scrubbed (smoothed) time, so the HUD matches what is on screen */
           if (bar.current) bar.current.style.transform = `scaleX(${S.u})`;
@@ -96,14 +96,25 @@ export default function Experience() {
     });
     /* pinned cards follow the panda: just right of it, vertically centred on its chest, kept on screen (desktop only) */
     const pin = () => {
-      if (innerWidth <= 800) return;
+      const narrow = innerWidth <= 800;
       CARDS.forEach((c, i) => {
         const el = cards.current[i]; if (!c.pin || !el || el.style.visibility === 'hidden') return;
         const px = (S.scr.x + 1) / 2 * innerWidth, py = (1 - S.scr.y) / 2 * innerHeight, w = el.offsetWidth, h = el.offsetHeight;
-        el.style.left = Math.min(Math.max(px + Math.max(70, innerWidth * 0.05), 16), innerWidth - w - 16) + 'px';
+        /* right of the panda if it fits, otherwise on its left, so the card never sits on top of it */
+        /* clear of the panda's body (about 0.4 x its on-screen height from its centre line, more when tumbling) plus a margin */
+        if (narrow) {
+          /* phone: the camera has moved the panda to the left third; the card fills the space to its right */
+          const gap = Math.max(18, S.scr.h * innerHeight * 0.36) + 10;
+          el.style.left = Math.min(Math.max(px + gap, innerWidth * 0.38), innerWidth - w - 8) + 'px';
+          el.style.top = Math.min(Math.max(py - h * 0.5, 64), innerHeight - h - 12) + 'px';
+          return;
+        }
+        const gap = Math.max(60, S.scr.h * innerHeight * 0.42) + 24, right = px + gap, left = px - gap - w;
+        el.style.left = (right + w <= innerWidth - 16 || left < 16 ? Math.min(right, innerWidth - w - 16) : left) + 'px';
         el.style.top = Math.min(Math.max(py - h * 0.5, 86), innerHeight - h - 16) + 'px';
       });
     };
+    S.pins = CARDS.filter(c => c.pin).map(c => [c.a, c.b]);
     gsap.ticker.add(pin);
     return () => { gsap.ticker.remove(pin); ctx.revert(); };
   }, []);
