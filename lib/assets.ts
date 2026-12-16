@@ -1,5 +1,6 @@
+import { asset } from './base';
 /* Where the real character and its Mixamo animations go. Drop files into /public/models and reload:
-   /api/models lists what is there and the scene swaps the placeholder mannequin for the rigged character.
+   /models.json lists what is there and the scene swaps the placeholder mannequin for the rigged character.
    FBX straight from Mixamo works (no Blender needed); GLB/GLTF works too. See public/models/README.md. */
 
 export const CLIP_NAMES = ['idle', 'set', 'sprint', 'run', 'jump', 'fall', 'hang', 'land', 'climb', 'mantle', 'slide', 'victory', 'flip', 'hurdle'] as const;
@@ -18,6 +19,12 @@ export const CLIP_DRIVE: Record<ClipName, 'gait' | 'progress' | 'clock'> = {
 
 export type Manifest = { character: string | null; clips: Record<string, string> };
 export async function fetchManifest(): Promise<Manifest> {
-  try { const r = await fetch('/api/models', { cache: 'no-store' }); if (r.ok) return await r.json(); } catch { /* offline / static export */ }
+  try {
+    const r = await fetch(asset('/models.json'), { cache: 'no-store' });
+    if (r.ok) {
+      const m: Manifest = await r.json();
+      return { character: m.character && asset(m.character), clips: Object.fromEntries(Object.entries(m.clips).map(([k, v]) => [k, asset(v)])) };
+    }
+  } catch { /* offline */ }
   return { character: null, clips: {} };
 }

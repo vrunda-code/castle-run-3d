@@ -2,6 +2,7 @@
 /* One connected arena: the running track and grass infield carry the whole run, from the starting blocks past the
    timber gantry and the pool, across the round foam pad where the sweeper turns, to the finish arch. Real geometry, PBR materials,
    and Rapier colliders for everything the athlete or the props touch. */
+import { asset } from '@/lib/base';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useTexture, MeshReflectorMaterial } from '@react-three/drei';
@@ -14,7 +15,7 @@ import { trackSet, grassSet, vinylSet, concreteSet, waterNormal } from '@/lib/te
 const LEN = 140, X0 = -30;
 
 function BoxMesh({ w, h, d }: { w: number; h: number; d: number }) {
-  const emblem = useTexture('/brand/emblem.png');
+  const emblem = useTexture(asset('/brand/emblem.png'));
   const m = useMemo(() => {
     emblem.colorSpace = THREE.SRGBColorSpace; emblem.anisotropy = 8;
     const side = new THREE.MeshPhysicalMaterial({ ...vinylSet([2, 1], [40, 54, 112]), roughness: 0.45, clearcoat: 0.25, clearcoatRoughness: 0.5 });
@@ -229,7 +230,7 @@ function Sweeper() {
 }
 
 function FinishArch() {
-  const lockup = useTexture('/brand/lockup.png');
+  const lockup = useTexture(asset('/brand/lockup.png'));
   lockup.colorSpace = THREE.SRGBColorSpace;
   const ar = lockup.image ? (lockup.image as HTMLImageElement).height / (lockup.image as HTMLImageElement).width : 0.25;
   return (
@@ -260,7 +261,7 @@ function FinishBoxes() {
 }
 
 function Stands() {
-  const lockup = useTexture('/brand/lockup.png');
+  const lockup = useTexture(asset('/brand/lockup.png'));
   const seat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#2a3550', roughness: 0.6, metalness: 0.3 }), []);
   const steel = useMemo(() => new THREE.MeshStandardMaterial({ color: '#8c929e', roughness: 0.35, metalness: 0.9 }), []);
   return (
@@ -328,7 +329,7 @@ function plate(f: { a: readonly [number, number]; t: readonly [number, number] }
   return { th, n, foot, L, c: [foot[0] - d[0] * L / 2, foot[1] - d[1] * L / 2] };
 }
 function StartBlocks() {
-  const emblem = useTexture('/brand/emblem.png');
+  const emblem = useTexture(asset('/brand/emblem.png'));
   const m = useMemo(() => ({
     blue: new THREE.MeshPhysicalMaterial({ color: '#2847a8', metalness: 0.6, roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.25 }),
     orange: new THREE.MeshPhysicalMaterial({ color: '#e0712f', metalness: 0.3, roughness: 0.4, clearcoat: 0.4 }),

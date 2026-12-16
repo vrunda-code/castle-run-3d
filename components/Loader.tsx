@@ -1,6 +1,7 @@
 'use client';
 /* Boot screen. Server-rendered, so it covers the page from the first paint; the 3D scene loads and pre-renders
    underneath it (see lib/loading.ts). Scrolling is locked until the scene is ready, then the screen fades away. */
+import { asset } from '@/lib/base';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { boot } from '@/lib/loading';
 
@@ -34,7 +35,7 @@ export default function Loader({ onReady }: { onReady?: () => void }) {
     <div className={`loader${ready ? ' done' : ''}`} role="status" aria-label={`Loading the Castle Run: ${label}`}>
       <div className="loader-in" aria-hidden="true">
         {/* the runner rides the head of the bar */}
-        <div className="loader-runner" style={{ transform: `translateX(${progress * 100}%)` }}><img src="/brand/runner.png" alt="" width={700} height={440} /></div>
+        <div className="loader-runner" style={{ transform: `translateX(${progress * 100}%)` }}><img src={asset('/brand/runner.png')} alt="" width={700} height={440} /></div>
         <div className="loader-track"><div className="loader-fill" style={{ transform: `scaleX(${progress})` }} /></div>
         <div className="loader-text"><span>Setting up the course</span><b>{pct}%</b></div>
       </div>

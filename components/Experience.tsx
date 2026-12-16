@@ -2,6 +2,7 @@
 /* Scroll storytelling: one GSAP timeline, scrubbed by ScrollTrigger across a tall scroller.
    It drives the course progress (S.u), the camera framing (S.rig) and the story cards, so character
    movement, camera transitions and copy all stay on a single clock. */
+import { asset } from '@/lib/base';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import gsap from 'gsap';
@@ -124,7 +125,7 @@ export default function Experience() {
       <Loader onReady={onReady} />
       <div className="stage" aria-hidden="true"><Scene onMode={onMode} /></div>
       <header className="nav">
-        <img src="/brand/lockup.png" alt="FitPanda" />
+        <img src={asset('/brand/lockup.png')} alt="FitPanda" />
         <div className="hud"><span className="live"><i />Live</span><span ref={label}>Start</span></div>
       </header>
       <div className="prog"><div ref={bar} /></div>
@@ -145,7 +146,7 @@ export default function Experience() {
         </article>
       ))}
       <div className="fin" ref={fin}>
-        <img ref={badge} className="fin-badge" src="/brand/badge.png" alt="FitPanda" width={600} height={747} />
+        <img ref={badge} className="fin-badge" src={asset('/brand/badge.png')} alt="FitPanda" width={600} height={747} />
         <div ref={finText} className="fin-text">
           <h2>Got a game? Let&apos;s back it.</h2>
           <p>Tournaments, leagues, one-off events. If it gets people moving, we want to be there.</p>

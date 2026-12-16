@@ -20,9 +20,15 @@ npm run dev        # http://localhost:3100
 | `components/Athlete.tsx`   | Loads the Mixamo character + clips (see `public/models/README.md`) and scrubs them; falls back to the placeholder mannequin. Kinematic body collider pushes props. |
 | `components/Mannequin.tsx` | Placeholder athlete (real proportions, procedural poses) until the rigged model is added. |
 | `lib/textures.ts`          | Procedural PBR texture sets (albedo / roughness / normal). Replace with scanned textures any time. |
-| `app/api/models/route.ts`  | Lists files in `public/models` so the client loads exactly what exists.                  |
+| `app/models.json/route.ts` | Lists files in `public/models` (built to a static `/models.json`) so the client loads exactly what exists. |
 
 ## Order of work
 
 1. Character + environment quality (now: environment, physics, timeline; character waits on the Mixamo files).
 2. Then tune the timeline per obstacle against the real clips (phase ranges in `lib/course.ts`, camera keys in `Experience.tsx`).
+
+## GitHub Pages
+
+Every push to `main` builds a static copy of the site and publishes it to
+https://vrunda-code.github.io/castle-run-3d/ (see `.github/workflows/pages.yml`).
+To build the same thing locally (PowerShell): `$env:PAGES_BASE_PATH='/castle-run-3d'; npm run build` — the site is written to `out/`.

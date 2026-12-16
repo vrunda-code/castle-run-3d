@@ -1,9 +1,11 @@
 /* Lists the character and animation files present in /public/models, so the client can load exactly
-   what exists (no blind requests, no 404 noise). Dynamic by default: dropping a file in is picked up on reload. */
+   what exists (no blind requests, no 404 noise). Built once as a static /models.json (works on static hosting);
+   restart the dev server after adding files. */
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 const EXT = ['.glb', '.gltf', '.fbx'];
+export const dynamic = 'force-static';
 
 async function list(dir: string) {
   try { return (await readdir(dir)).filter(f => EXT.includes(path.extname(f).toLowerCase())); } catch { return []; }

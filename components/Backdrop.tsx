@@ -3,13 +3,14 @@
    covers the canvas like CSS background-size: cover (cropped so the crest stays whole and clear of the cards),
    and re-fits on resize. It is an sRGB texture,
    so three.js draws it without tone mapping: the brand blues stay exactly as designed. */
+import { asset } from '@/lib/base';
 import { useEffect } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { useTexture } from '@react-three/drei';
 import { boot } from '@/lib/loading';
 
-export const BACKDROP_URL = '/bg/fitpanda-sky.webp';
+export const BACKDROP_URL = asset('/bg/fitpanda-sky.webp');
 export const HAZE = '#3a64d8'; /* the artwork's horizon blue: distant objects fade into it */
 /* the crest's span in the artwork, as fractions (printed by castle-gauntlet/assets/make-sky.cjs) */
 const CREST = { x0: 0.537, x1: 0.724, top: 0.039 };
